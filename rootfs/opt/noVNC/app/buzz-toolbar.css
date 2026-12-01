@@ -8,6 +8,7 @@
     --buzz-control: #fff;
     --buzz-hover: #ededed;
     --buzz-accent: #b51c24;
+    --buzz-focus: #b51c24;
     --buzz-success: #25653c;
     --buzz-warning: #805000;
 }
@@ -19,6 +20,7 @@
         --buzz-border: #505050;
         --buzz-control: #303030;
         --buzz-hover: #3d3d3d;
+        --buzz-focus: #ff8a90;
         --buzz-success: #98d6aa;
         --buzz-warning: #edc87b;
     }
@@ -112,7 +114,7 @@
 #buzz-toolbar button:hover:not(:disabled) { background: var(--buzz-hover); }
 #buzz-toolbar #buzz-upload:hover:not(:disabled), #buzz-retry:hover { background: #97171e; }
 #buzz-toolbar :is(button, a, summary):focus-visible, #buzz-retry:focus-visible {
-    outline: 2px solid var(--buzz-accent);
+    outline: 2px solid var(--buzz-focus);
     outline-offset: 3px;
 }
 #buzz-toolbar button:disabled { opacity: .5; cursor: default; }

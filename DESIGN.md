@@ -13,6 +13,7 @@ colors:
     text: "#eeeeee"
     muted: "#b5b5b5"
     border: "#505050"
+    focus: "#ff8a90"
 typography:
   body:
     fontFamily: system-ui, sans-serif
@@ -23,10 +24,6 @@ rounded:
 spacing:
   small: 8px
   medium: 16px
-motion:
-  feedback:
-    duration: 120ms
-    timingFunction: ease-out
 ---
 
 ## Overview
@@ -55,7 +52,7 @@ Use modest rounded controls and the original upstream icon. Keep an SVG source a
 
 ## Motion & Micro-interaction
 
-Use short color transitions for hover and focus. Respect reduced-motion preferences. Never animate the transcription desktop or delay button feedback.
+Use 120ms ease-out color transitions for hover and focus. Respect reduced-motion preferences. Never animate the transcription desktop or delay button feedback.
 
 ## Voice & Content Strategy
 
