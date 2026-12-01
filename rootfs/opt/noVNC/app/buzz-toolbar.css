@@ -57,7 +57,7 @@
 .buzz-brand:hover { color: var(--buzz-text); }
 .buzz-brand img { display: block; }
 .buzz-toolbar-hint { color: var(--buzz-muted); }
-#buzz-toolbar nav { display: flex; align-items: center; gap: 8px; margin-left: auto; }
+#buzz-toolbar nav { display: flex; align-items: center; gap: 8px; margin-left: 0; }
 .buzz-gpu { position: relative; white-space: nowrap; font-size: 13px; margin-left: auto; }
 .buzz-gpu summary { cursor: pointer; color: var(--buzz-warning); padding: 8px 4px; }
 .buzz-gpu[data-state="available"] summary { color: var(--buzz-success); }

@@ -28,7 +28,7 @@ Sources: [GHCR authentication and visibility](https://docs.github.com/en/package
 
 ## 3. Finalize the Unraid listing
 
-The repository includes one public Docker app XML at `templates/buzz.xml`, the root `ca_profile.xml`, an MIT root license, original `icon.svg`, and GitHub issue support. The template includes the public image, WebUI, read-only source mapping, writable output/upload mappings, NVIDIA settings, and raw TemplateURL.
+The repository includes one public Docker app XML at `templates/buzz.xml`, the root `ca_profile.xml`, an MIT root license, upstream Buzz `icon.svg` and transparent `icon.png`, and GitHub issue support. The template includes the public image, WebUI, read-only source mapping, writable output/upload mappings, NVIDIA settings, and raw TemplateURL.
 
 A dedicated Unraid forum support thread is useful for users; add its real URL if one is created. Never invent a thread URL. GitHub Issues is the support destination.
 
