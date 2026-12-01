@@ -4,212 +4,246 @@
     {
       "component": "pulseaudio",
       "url": "https://www.freedesktop.org/software/pulseaudio/releases/pulseaudio-16.1.tar.xz",
-      "origin": "jlesage/docker-baseimage-gui v4.14.0 / src/pulseaudio/build.sh"
+      "origin": "jlesage/docker-baseimage-gui v4.15.1 / src/pulseaudio/build.sh",
+      "sha256": "8eef32ce91d47979f95fd9a935e738cd7eb7463430dabc72863251751e504ae4"
     },
     {
       "component": "libsndfile",
       "url": "https://github.com/libsndfile/libsndfile/releases/download/1.2.2/libsndfile-1.2.2.tar.xz",
-      "origin": "jlesage/docker-baseimage-gui v4.14.0 / src/pulseaudio/build.sh"
+      "origin": "jlesage/docker-baseimage-gui v4.15.1 / src/pulseaudio/build.sh",
+      "sha256": "3799ca9924d3125038880367bf1468e53a1b7e3686a934f098b7e1d286cdb80e"
     },
     {
       "component": "dbus",
       "url": "https://dbus.freedesktop.org/releases/dbus/dbus-1.14.10.tar.xz",
-      "origin": "jlesage/docker-baseimage-gui v4.14.0 / src/dbus-daemon/build.sh"
+      "origin": "jlesage/docker-baseimage-gui v4.15.1 / src/dbus-daemon/build.sh",
+      "sha256": "ba1f21d2bd9d339da2d4aa8780c09df32fea87998b73da24f49ab9df1e36a50f"
     },
     {
       "component": "fastcompmgr",
       "url": "https://github.com/tycho-kirchner/fastcompmgr/archive/refs/tags/v0.6.1.tar.gz",
-      "origin": "jlesage/docker-baseimage-gui v4.14.0 / src/fastcompmgr/build.sh"
+      "origin": "jlesage/docker-baseimage-gui v4.15.1 / src/fastcompmgr/build.sh",
+      "sha256": "b93b5c6ed6926e7c9419e3e620d2bf26a8f106bd55f59474e0d7d6328003192c"
     },
     {
       "component": "libxdamage",
       "url": "https://www.x.org/releases/individual/lib/libXdamage-1.1.6.tar.xz",
-      "origin": "jlesage/docker-baseimage-gui v4.14.0 / src/fastcompmgr/build.sh"
+      "origin": "jlesage/docker-baseimage-gui v4.15.1 / src/fastcompmgr/build.sh",
+      "sha256": "52733c1f5262fca35f64e7d5060c6fcd81a880ba8e1e65c9621cf0727afb5d11"
     },
     {
       "component": "fontconfig",
-      "url": "https://www.freedesktop.org/software/fontconfig/release/fontconfig-2.15.0.tar.xz",
-      "origin": "jlesage/docker-baseimage-gui v4.14.0 / src/fontconfig/build.sh / same release, xz archive"
+      "url": "https://www.freedesktop.org/software/fontconfig/release/fontconfig-2.15.0.tar.gz",
+      "origin": "jlesage/docker-baseimage-gui v4.15.1 / src/fontconfig/build.sh",
+      "sha256": "f5f359d6332861bd497570848fcb42520964a9e83d5e3abe397b6b6db9bcaaf4"
     },
     {
       "component": "httpd",
-      "url": "https://archive.apache.org/dist/httpd/httpd-2.4.68.tar.gz",
-      "origin": "jlesage/docker-baseimage-gui v4.14.0 / src/htpasswd/build.sh"
+      "url": "https://archive.apache.org/dist/httpd/httpd-2.4.71.tar.gz",
+      "origin": "jlesage/docker-baseimage-gui v4.15.1 / src/htpasswd/build.sh",
+      "sha256": "6b0433674ded858d2ac01e95345935ce127d5d287471762f0a7f10f4969cbfe8"
     },
     {
       "component": "mesa",
       "url": "https://archive.mesa3d.org/mesa-24.2.8.tar.xz",
-      "origin": "jlesage/docker-baseimage-gui v4.14.0 / src/tigervnc/build.sh"
+      "origin": "jlesage/docker-baseimage-gui v4.15.1 / src/tigervnc/build.sh",
+      "sha256": "999d0a854f43864fc098266aaf25600ce7961318a1e2e358bff94a7f53580e30"
     },
     {
       "component": "nginx",
       "url": "https://nginx.org/download/nginx-1.30.4.tar.gz",
-      "origin": "jlesage/docker-baseimage-gui v4.14.0 / src/nginx/build.sh"
+      "origin": "jlesage/docker-baseimage-gui v4.15.1 / src/nginx/build.sh",
+      "sha256": "4261dc90e9e47c1c4041276e9aaa3d48ebe2e664f728e14fa95ae6c67d57a08b"
     },
     {
       "component": "nginxwebsockifymod",
       "url": "https://github.com/tg123/websockify-nginx-module/archive/v0.0.3.tar.gz",
-      "origin": "jlesage/docker-baseimage-gui v4.14.0 / src/nginx/build.sh"
+      "origin": "jlesage/docker-baseimage-gui v4.15.1 / src/nginx/build.sh"
     },
     {
       "component": "openbox",
       "url": "https://openbox.org/dist/openbox/openbox-3.6.1.tar.xz",
-      "origin": "jlesage/docker-baseimage-gui v4.14.0 / src/openbox/build.sh"
+      "origin": "jlesage/docker-baseimage-gui v4.15.1 / src/openbox/build.sh",
+      "sha256": "abe75855cc5616554ffd47134ad15291fe37ebbebf1a80b69cbde9d670f0e26d"
     },
     {
       "component": "pango",
       "url": "https://download.gnome.org/sources/pango/1.49/pango-1.49.3.tar.xz",
-      "origin": "jlesage/docker-baseimage-gui v4.14.0 / src/openbox/build.sh"
+      "origin": "jlesage/docker-baseimage-gui v4.15.1 / src/openbox/build.sh",
+      "sha256": "45c403b89910a121ad8eb6d57b5be1d8f19499d39b686435dc6f29b106d2be93"
     },
     {
       "component": "libxrandr",
       "url": "https://www.x.org/releases/individual/lib/libXrandr-1.5.4.tar.xz",
-      "origin": "jlesage/docker-baseimage-gui v4.14.0 / src/openbox/build.sh"
+      "origin": "jlesage/docker-baseimage-gui v4.15.1 / src/openbox/build.sh",
+      "sha256": "1ad5b065375f4a85915aa60611cc6407c060492a214d7f9daf214be752c3b4d3"
     },
     {
       "component": "brotli",
       "url": "https://github.com/google/brotli/archive/refs/tags/v1.1.0.tar.gz",
-      "origin": "jlesage/docker-baseimage-gui v4.14.0 / src/yad/build.sh"
+      "origin": "jlesage/docker-baseimage-gui v4.15.1 / src/yad/build.sh",
+      "sha256": "e720a6ca29428b803f4ad165371771f5398faba397edf6778837a18599ea13ff"
     },
     {
       "component": "tigervnc",
       "url": "https://github.com/TigerVNC/tigervnc/archive/v1.16.2.tar.gz",
-      "origin": "jlesage/docker-baseimage-gui v4.14.0 / src/tigervnc/build.sh"
+      "origin": "jlesage/docker-baseimage-gui v4.15.1 / src/tigervnc/build.sh",
+      "sha256": "b107c0c8b8a962594281690366c24186e95c2ea4a169acbc0076aa62ed01f467"
     },
     {
       "component": "xserver",
       "url": "https://www.x.org/releases/individual/xserver/xorg-server-21.1.21.tar.gz",
-      "origin": "jlesage/docker-baseimage-gui v4.14.0 / src/tigervnc/build.sh"
+      "origin": "jlesage/docker-baseimage-gui v4.15.1 / src/tigervnc/build.sh",
+      "sha256": "952444a35ce6a720c3e978d3bad2b683bacb648cceedc03e3600f6fb170071d2"
     },
     {
       "component": "gmp",
       "url": "https://ftp.gnu.org/gnu/gmp/gmp-6.3.0.tar.xz",
-      "origin": "jlesage/docker-baseimage-gui v4.14.0 / src/tigervnc/build.sh",
+      "origin": "jlesage/docker-baseimage-gui v4.15.1 / src/tigervnc/build.sh",
       "sha256": "a3c2b80201b89e68616f4ad30bc66aee4927c3ce50e33929ca819d5c43538898"
     },
     {
       "component": "nettle",
-      "url": "https://ftpmirror.gnu.org/gnu/nettle/nettle-3.10.tar.gz",
-      "origin": "jlesage/docker-baseimage-gui v4.14.0 / src/tigervnc/build.sh"
+      "url": "https://ftp.gnu.org/gnu/nettle/nettle-3.10.tar.gz",
+      "origin": "jlesage/docker-baseimage-gui v4.15.1 / src/tigervnc/build.sh",
+      "sha256": "b4c518adb174e484cb4acea54118f02380c7133771e7e9beb98a0787194ee47c"
     },
     {
       "component": "gnutls",
       "url": "https://www.gnupg.org/ftp/gcrypt/gnutls/v3.8/gnutls-3.8.5.tar.xz",
-      "origin": "jlesage/docker-baseimage-gui v4.14.0 / src/tigervnc/build.sh"
+      "origin": "jlesage/docker-baseimage-gui v4.15.1 / src/tigervnc/build.sh",
+      "sha256": "66269a2cfe0e1c2dabec87bdbbd8ab656f396edd9a40dd006978e003cfa52bfc"
     },
     {
       "component": "libxfont2",
       "url": "https://www.x.org/pub/individual/lib/libXfont2-2.0.7.tar.gz",
-      "origin": "jlesage/docker-baseimage-gui v4.14.0 / src/tigervnc/build.sh"
+      "origin": "jlesage/docker-baseimage-gui v4.15.1 / src/tigervnc/build.sh",
+      "sha256": "90b331c2fd2d0420767c4652e007d054c97a3f03a88c55e3b986bd3acfd7e338"
     },
     {
       "component": "libfontenc",
       "url": "https://www.x.org/releases/individual/lib/libfontenc-1.1.8.tar.gz",
-      "origin": "jlesage/docker-baseimage-gui v4.14.0 / src/tigervnc/build.sh"
+      "origin": "jlesage/docker-baseimage-gui v4.15.1 / src/tigervnc/build.sh",
+      "sha256": "b55039f70959a1b2f02f4ec8db071e5170528d2c9180b30575dccf7510d7fb9f"
     },
     {
       "component": "libtasn1",
-      "url": "https://ftpmirror.gnu.org/gnu/libtasn1/libtasn1-4.20.0.tar.gz",
-      "origin": "jlesage/docker-baseimage-gui v4.14.0 / src/tigervnc/build.sh"
+      "url": "https://ftp.gnu.org/gnu/libtasn1/libtasn1-4.20.0.tar.gz",
+      "origin": "jlesage/docker-baseimage-gui v4.15.1 / src/tigervnc/build.sh",
+      "sha256": "92e0e3bd4c02d4aeee76036b2ddd83f0c732ba4cda5cb71d583272b23587a76c"
     },
     {
       "component": "libxshmfence",
       "url": "https://www.x.org/releases/individual/lib/libxshmfence-1.3.2.tar.gz",
-      "origin": "jlesage/docker-baseimage-gui v4.14.0 / src/tigervnc/build.sh"
+      "origin": "jlesage/docker-baseimage-gui v4.15.1 / src/tigervnc/build.sh",
+      "sha256": "e93a85099604beb244ee756dcaf70e18b08701c1ca84c4de0126cd71bd6c8181"
     },
     {
       "component": "libxxf86vm",
       "url": "https://www.x.org/releases/individual/lib/libXxf86vm-1.1.5.tar.xz",
-      "origin": "jlesage/docker-baseimage-gui v4.14.0 / src/tigervnc/build.sh"
+      "origin": "jlesage/docker-baseimage-gui v4.15.1 / src/tigervnc/build.sh",
+      "sha256": "247fef48b3e0e7e67129e41f1e789e8d006ba47dba1c0cdce684b9b703f888e7"
     },
     {
       "component": "libdrm",
       "url": "https://dri.freedesktop.org/libdrm/libdrm-2.4.123.tar.xz",
-      "origin": "jlesage/docker-baseimage-gui v4.14.0 / src/tigervnc/build.sh"
+      "origin": "jlesage/docker-baseimage-gui v4.15.1 / src/tigervnc/build.sh",
+      "sha256": "a2b98567a149a74b0f50e91e825f9c0315d86e7be9b74394dae8b298caadb79e"
     },
     {
       "component": "pixman",
       "url": "https://www.x.org/releases/individual/lib/pixman-0.43.4.tar.xz",
-      "origin": "jlesage/docker-baseimage-gui v4.14.0 / src/yad/build.sh"
+      "origin": "jlesage/docker-baseimage-gui v4.15.1 / src/yad/build.sh",
+      "sha256": "48d8539f35488d694a2fef3ce17394d1153ed4e71c05d1e621904d574be5df19"
     },
     {
       "component": "llvm",
       "url": "https://github.com/llvm/llvm-project/releases/download/llvmorg-19.1.4/llvm-project-19.1.4.src.tar.xz",
-      "origin": "jlesage/docker-baseimage-gui v4.14.0 / src/tigervnc/build.sh"
+      "origin": "jlesage/docker-baseimage-gui v4.15.1 / src/tigervnc/build.sh",
+      "sha256": "3aa2d2d2c7553164ad5c6f3b932b31816e422635e18620c9349a7da95b98d811"
     },
     {
       "component": "xkeyboardconfig",
       "url": "https://www.x.org/archive/individual/data/xkeyboard-config/xkeyboard-config-2.43.tar.xz",
-      "origin": "jlesage/docker-baseimage-gui v4.14.0 / src/tigervnc/build.sh"
+      "origin": "jlesage/docker-baseimage-gui v4.15.1 / src/tigervnc/build.sh"
     },
     {
       "component": "xkbcomp",
       "url": "https://www.x.org/releases/individual/app/xkbcomp-1.4.7.tar.xz",
-      "origin": "jlesage/docker-baseimage-gui v4.14.0 / src/xkbcomp/build.sh"
+      "origin": "jlesage/docker-baseimage-gui v4.15.1 / src/xkbcomp/build.sh",
+      "sha256": "0a288114e5f44e31987042c79aecff1ffad53a8154b8ec971c24a69a80f81f77"
     },
     {
       "component": "xkeyboardconfig",
       "url": "https://www.x.org/archive/individual/data/xkeyboard-config/xkeyboard-config-2.41.tar.xz",
-      "origin": "jlesage/docker-baseimage-gui v4.14.0 / src/xkeyboard-config/build.sh"
+      "origin": "jlesage/docker-baseimage-gui v4.15.1 / src/xkeyboard-config/build.sh",
+      "sha256": "f02cd6b957295e0d50236a3db15825256c92f67ef1f73bf1c77a4b179edf728f"
     },
     {
       "component": "xrdb",
       "url": "https://www.x.org/releases/individual/app/xrdb-1.2.2.tar.xz",
-      "origin": "jlesage/docker-baseimage-gui v4.14.0 / src/xrdb/build.sh"
+      "origin": "jlesage/docker-baseimage-gui v4.15.1 / src/xrdb/build.sh",
+      "sha256": "31f5fcab231b38f255b00b066cf7ea3b496df712c9eb2d0d50c670b63e5033f4"
     },
     {
       "component": "yad",
-      "url": "https://github.com/step-/yad/archive/refs/tags/0.42.43.tar.gz",
-      "origin": "jlesage/docker-baseimage-gui v4.14.0 / src/yad/build.sh"
+      "url": "https://github.com/step-/yad/archive/refs/tags/0.42.90.tar.gz",
+      "origin": "jlesage/docker-baseimage-gui v4.15.1 / src/yad/build.sh",
+      "sha256": "afcebd8582977f4032a04755bddd28b0d7d60e1425b50f5cc7707377809170f2"
     },
     {
       "component": "pango",
       "url": "https://download.gnome.org/sources/pango/1.52/pango-1.52.2.tar.xz",
-      "origin": "jlesage/docker-baseimage-gui v4.14.0 / src/yad/build.sh"
+      "origin": "jlesage/docker-baseimage-gui v4.15.1 / src/yad/build.sh",
+      "sha256": "d0076afe01082814b853deec99f9349ece5f2ce83908b8e58ff736b41f78a96b"
     },
     {
       "component": "gtk",
-      "url": "https://download.gnome.org/sources/gtk+/2.24/gtk%2B-2.24.33.tar.xz",
-      "origin": "jlesage/docker-baseimage-gui v4.14.0 / src/yad/build.sh"
+      "url": "https://download.gnome.org/sources/gtk+/3.24/gtk%2B-3.24.43.tar.xz",
+      "origin": "jlesage/docker-baseimage-gui v4.15.1 / src/yad/build.sh",
+      "sha256": "7e04f0648515034b806b74ae5d774d87cffb1a2a96c468cb5be476d51bf2f3c7"
     },
     {
       "component": "atk",
       "url": "https://download.gnome.org/sources/atk/2.38/atk-2.38.0.tar.xz",
-      "origin": "jlesage/docker-baseimage-gui v4.14.0 / src/yad/build.sh"
+      "origin": "jlesage/docker-baseimage-gui v4.15.1 / src/yad/build.sh",
+      "sha256": "ac4de2a4ef4bd5665052952fe169657e65e895c5057dffb3c2a810f6191a0c36"
     },
     {
       "component": "gdkpixbuf",
       "url": "https://download.gnome.org/sources/gdk-pixbuf/2.42/gdk-pixbuf-2.42.11.tar.xz",
-      "origin": "jlesage/docker-baseimage-gui v4.14.0 / src/yad/build.sh"
+      "origin": "jlesage/docker-baseimage-gui v4.15.1 / src/yad/build.sh",
+      "sha256": "49dcb402388708647e8c321d56b6fb30f21e51e515d0c5a942268d23052a2f00"
     },
     {
       "component": "cairo",
       "url": "https://gitlab.freedesktop.org/cairo/cairo/-/archive/1.18.0/cairo-1.18.0.tar.bz2",
-      "origin": "jlesage/docker-baseimage-gui v4.14.0 / src/yad/build.sh"
+      "origin": "jlesage/docker-baseimage-gui v4.15.1 / src/yad/build.sh",
+      "sha256": "abf8fba4d510086a492783c3e0828e90b32734738fd80906595617d229d02bab"
     },
     {
       "component": "logrotate",
       "url": "https://github.com/logrotate/logrotate/releases/download/3.21.0/logrotate-3.21.0.tar.xz",
-      "origin": "jlesage/docker-baseimage v3.11.12 / src/logrotate/build.sh"
+      "origin": "jlesage/docker-baseimage v3.11.13 / src/logrotate/build.sh"
     },
     {
       "component": "popt",
       "url": "https://ftp.osuosl.org/pub/rpm/popt/releases/popt-1.x/popt-1.19.tar.gz",
-      "origin": "jlesage/docker-baseimage v3.11.12 / src/logrotate/build.sh"
+      "origin": "jlesage/docker-baseimage v3.11.13 / src/logrotate/build.sh"
     },
     {
       "component": "baseimage-gui-recipes",
-      "url": "https://codeload.github.com/jlesage/docker-baseimage-gui/tar.gz/refs/tags/v4.14.0",
+      "url": "https://codeload.github.com/jlesage/docker-baseimage-gui/tar.gz/refs/tags/v4.15.1",
       "origin": "Pinned upstream release source / build recipes"
     },
     {
       "component": "baseimage-recipes",
-      "url": "https://codeload.github.com/jlesage/docker-baseimage/tar.gz/refs/tags/v3.11.12",
+      "url": "https://codeload.github.com/jlesage/docker-baseimage/tar.gz/refs/tags/v3.11.13",
       "origin": "Pinned upstream release source / build recipes"
     },
     {
       "component": "shadow-rs",
-      "url": "https://codeload.github.com/uutils/shadow/tar.gz/refs/tags/0.5.0",
+      "url": "https://codeload.github.com/uutils/shadow/tar.gz/refs/tags/0.6.0",
       "origin": "Pinned upstream release source / build recipes"
     },
     {
@@ -370,22 +404,22 @@
     {
       "component": "bootstrap",
       "url": "https://codeload.github.com/twbs/bootstrap/tar.gz/refs/tags/v5.3.3",
-      "origin": "GUI base v4.14.0 web interface dependency"
+      "origin": "GUI base v4.15.1 web interface dependency"
     },
     {
       "component": "fontawesome",
       "url": "https://codeload.github.com/FortAwesome/Font-Awesome/tar.gz/refs/tags/5.15.4",
-      "origin": "GUI base v4.14.0 web interface dependency"
+      "origin": "GUI base v4.15.1 web interface dependency"
     },
     {
       "component": "xterm",
       "url": "https://registry.npmjs.org/@xterm/xterm/-/xterm-6.0.0.tgz",
-      "origin": "GUI base v4.14.0 web interface dependency"
+      "origin": "GUI base v4.15.1 web interface dependency"
     },
     {
       "component": "xterm-addon-fit",
       "url": "https://registry.npmjs.org/@xterm/addon-fit/-/addon-fit-0.11.0.tgz",
-      "origin": "GUI base v4.14.0 web interface dependency"
+      "origin": "GUI base v4.15.1 web interface dependency"
     },
     {
       "component": "lameenc",
@@ -397,6 +431,30 @@
       "url": "https://downloads.sourceforge.net/project/lame/lame/4.0/lame-4.0.tar.gz",
       "sha256": "3df5124d5ad3a98312ffd7ba6a9b36230e4f8a3e66d3ce0f425e336c32d216eb",
       "origin": "lameenc v1.9.0 CMakeLists.txt native library source"
+    },
+    {
+      "component": "libepoxy-gui",
+      "url": "https://github.com/anholt/libepoxy/archive/refs/tags/1.5.10.tar.gz",
+      "origin": "jlesage/docker-baseimage-gui v4.15.1 / src/yad/build.sh",
+      "sha256": "a7ced37f4102b745ac86d6a70a9da399cc139ff168ba6b8002b4d8d43c900c15"
+    },
+    {
+      "component": "x264-gui",
+      "url": "https://code.videolan.org/videolan/x264/-/archive/0480cb05fa188d37ae87e8f4fd8f1aea3711f7ee/x264-0480cb05fa188d37ae87e8f4fd8f1aea3711f7ee.tar.gz",
+      "origin": "jlesage/docker-baseimage-gui v4.15.1 / src/tigervnc/build.sh",
+      "sha256": "d0967a1348c85dfde363bb52610403be898171493100561efa0dd05d5fd1ae50"
+    },
+    {
+      "component": "opus-gui",
+      "url": "https://github.com/xiph/opus/releases/download/v1.5.2/opus-1.5.2.tar.gz",
+      "origin": "jlesage/docker-baseimage-gui v4.15.1 / src/microphone/build.sh",
+      "sha256": "65c1d2f78b9f2fb20082c38cbe47c951ad5839345876e46941612ee87f9a7ce1"
+    },
+    {
+      "component": "nestegg-gui",
+      "url": "https://github.com/mozilla/nestegg/archive/767aab25013acefbdcc6d68a2a7a2c9081303e3f.tar.gz",
+      "origin": "jlesage/docker-baseimage-gui v4.15.1 / src/microphone/build.sh",
+      "sha256": "bd597e86e5a7c00171aa56d914501e3f597ea46dbc7d432324e97da94a8a4b5e"
     }
   ]
 }
