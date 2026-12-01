@@ -14,7 +14,7 @@
   <Category>Tools:Utilities</Category>
   <WebUI>http://[IP]:[PORT:5800]/</WebUI>
   <TemplateURL>https://raw.githubusercontent.com/StormAvenger/buzz-unraid/main/templates/buzz.xml</TemplateURL>
-  <Icon>https://raw.githubusercontent.com/StormAvenger/buzz-unraid/main/icon.svg</Icon>
+  <Icon>https://raw.githubusercontent.com/StormAvenger/buzz-unraid/main/icon.png</Icon>
   <ExtraParams>--runtime=nvidia --shm-size=1g</ExtraParams>
   <PostArgs />
   <CPUset />
