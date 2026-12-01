@@ -12,6 +12,6 @@ docker image inspect --format '{{json .Config.Labels}}' "$image" > "$output/imag
 docker image inspect --format '{{.Size}}' "$image" > "$output/image-bytes.txt"
 docker run --rm -v /var/run/docker.sock:/var/run/docker.sock:ro \
     -v "$PWD/$output:/reports" \
-    ghcr.io/aquasecurity/trivy:0.76.1@sha256:790fd66d1697395d8693d1acaa1ea702406a20f109b6fc7bac8db623eca6c06c image \
+    ghcr.io/aquasecurity/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36 image \
     --scanners vuln --format json --output /reports/image-scan.json "$image"
 python3 scripts/check-image-scan.py "$output/image-scan.json"

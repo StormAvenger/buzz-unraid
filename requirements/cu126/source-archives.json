@@ -455,6 +455,11 @@
       "url": "https://github.com/mozilla/nestegg/archive/767aab25013acefbdcc6d68a2a7a2c9081303e3f.tar.gz",
       "origin": "jlesage/docker-baseimage-gui v4.15.1 / src/microphone/build.sh",
       "sha256": "bd597e86e5a7c00171aa56d914501e3f597ea46dbc7d432324e97da94a8a4b5e"
+    },
+    {
+      "component": "ctranslate2",
+      "url": "https://codeload.github.com/OpenNMT/CTranslate2/tar.gz/refs/tags/v4.9.1",
+      "origin": "CTranslate2 4.9.1 exact release source, including the official Pascal CUDA build recipe"
     }
   ]
 }
