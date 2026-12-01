@@ -51,7 +51,7 @@ Use a thin separating rule below the header. Only floating explanations and dial
 
 ## Shapes
 
-Use modest rounded controls and the original upstream icon. Keep an SVG source and a transparent PNG export for Unraid's icon cache.
+Use modest rounded controls and the original upstream icon. Keep an SVG source and a transparent PNG export for Unraid's icon cache. Browser tab, native desktop messages and home-screen icons use raster exports of that same source; no build-time icon service is required.
 
 ## Motion & Micro-interaction
 
