@@ -12,7 +12,7 @@ COPY requirements/cu126/os-refresh /usr/share/buzz-container/os-refresh
 RUN upg-pkg all \
     && add-pkg \
     ca-certificates openssl libssl3t64 ffmpeg fonts-dejavu-core gettext libasound2t64 \
-    libegl1 libgl1 libglib2.0-0t64 libgomp1 libportaudio2 libpulse0 \
+    libasound2-plugins libegl1 libgl1 libglib2.0-0t64 libgomp1 libportaudio2 libpulse0 \
     libsndfile1 libtbb12 libvulkan1 libxkbcommon-x11-0 libxcb-cursor0 \
     libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-randr0 \
     libxcb-render-util0 libxcb-shape0 libxcb-xinerama0 \

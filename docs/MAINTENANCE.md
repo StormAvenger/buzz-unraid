@@ -93,3 +93,7 @@ CTranslate2 4.9.1's official Linux build recipe uses CUDA 12.8 but explicitly co
 The base and uv index digests were obtained from the public Docker Hub and GHCR registry manifests respectively, with SHA-256 computed over the returned index bytes. uv 0.13.12's local release archive was checked against its official SHA-256 asset before lock generation. The runtime lock changes only CTranslate2's version/hashes and its removed setuptools dependency comment; the bootstrap lock is unchanged. Updated base recipes and additional GTK3, H.264 and microphone library sources are included in the corresponding-source inputs.
 
 The refresh is gated with Trivy 0.77.0, pinned to its anonymous GHCR index digest verified from the registry response bytes. This ensures the dependency PR itself uses the updated scanner before merge; the HIGH/CRITICAL policy is unchanged.
+
+## Browser microphone audio path
+
+Buzz records through `sounddevice`, which uses Ubuntu's `libportaudio2`. That PortAudio build (19.6) has no PulseAudio host API, while the GUI base delivers browser microphone audio as a PulseAudio source. Ubuntu's `libasound2-plugins` supplies the ALSA `pulse` plugin, so an ALSA `default` device can be routed to PulseAudio. Installing the package alone changes no routing: the image still has no ALSA default override, and Buzz behaves as before until the opt-in microphone setting writes one at startup. Its Ubuntu sources are collected through the normal exact-version source path.
