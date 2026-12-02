@@ -1,0 +1,10 @@
+#!/bin/sh
+# SPDX-License-Identifier: MIT
+# BUZZ_MICROPHONE=https serves the web page over HTTPS with the base's
+# self-signed certificate. Other modes leave the base default (plain HTTP).
+set -eu
+if [ "${BUZZ_MICROPHONE:-off}" = https ]; then
+    echo 1
+else
+    exit 100
+fi

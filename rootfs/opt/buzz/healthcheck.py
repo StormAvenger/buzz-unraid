@@ -7,7 +7,11 @@ from urllib.request import urlopen
 
 
 def main():
-    scheme = "https" if os.getenv("SECURE_CONNECTION", "0") == "1" else "http"
+    secure = os.getenv("SECURE_CONNECTION")
+    if secure is None:
+        # Internal values from /etc/cont-env.d are not visible to Docker health checks.
+        secure = "1" if os.getenv("BUZZ_MICROPHONE") == "https" else "0"
+    scheme = "https" if secure == "1" else "http"
     port = os.getenv("WEB_LISTENING_PORT", "5800")
     if scheme == "https":
         # Loopback readiness probe only; the base generates a self-signed cert.
