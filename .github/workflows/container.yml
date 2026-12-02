@@ -24,6 +24,8 @@ jobs:
       - name: Verify private files stay outside the build context
         run: sh scripts/check-build-context.sh
       - name: Build Linux image
+        env:
+          BUZZ_RELEASE_LOOKUP_TOKEN: ${{ github.token }}
         run: python3 scripts/dependency.py build --bootstrap --revision "$GITHUB_SHA"
       - name: Check browser and Buzz (CPU)
         run: sh scripts/smoke-test.sh buzz-unraid:ci
@@ -35,6 +37,8 @@ jobs:
           sh scripts/image-records.sh "$DEP_IMAGE" dependency-output
           sh scripts/image-records.sh buzz-unraid:ci release-output
       - name: Verify sources or prepare unpublished dependency sources
+        env:
+          BUZZ_RELEASE_LOOKUP_TOKEN: ${{ github.token }}
         run: |
           python3 scripts/ci-sources.py
       - name: Preserve layer proof and scan records
