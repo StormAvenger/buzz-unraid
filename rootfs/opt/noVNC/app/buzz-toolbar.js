@@ -9,7 +9,7 @@ import { setupStatus } from './buzz-status.js?v=UNIQUE_VERSION';
 const toolbar = document.createElement('header');
 toolbar.id = 'buzz-toolbar';
 toolbar.innerHTML = `
-    <a class="buzz-brand" href="./" aria-label="Buzz home">Buzz</a>
+    <a class="buzz-brand" href="./" aria-label="Buzz home"><img src="app/buzz-icon.svg" width="32" height="32" alt=""><span>Buzz</span></a>
     <span class="buzz-toolbar-hint">Your transcription workspace</span>
     <nav aria-label="Workspace controls">
         <button id="buzz-home" type="button" disabled title="Close live recording and return to the main page">

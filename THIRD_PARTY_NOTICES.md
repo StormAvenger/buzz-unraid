@@ -4,7 +4,7 @@ Container-specific source, scripts, tests, configuration, original artwork, and 
 
 This is an unofficial container for Buzz. It is not endorsed by the Buzz maintainers, Unraid, NVIDIA, or the GUI base maintainer.
 
-- Buzz: https://github.com/chidiwilliams/buzz — MIT. Its license text is preserved in `licenses/Buzz-LICENSE` and in the installed wheel.
+- Buzz: https://github.com/chidiwilliams/buzz — MIT. The app icon (`icon.svg`, its raster exports, and the browser copy) is the unmodified Buzz v1.4.5 artwork, Copyright (c) 2022 Chidi Williams. Its license text is preserved in `licenses/Buzz-LICENSE` and in the installed wheel.
 - jlesage GUI base: https://github.com/jlesage/docker-baseimage-gui — MIT for the base project; bundled components have their own licenses.
 - Faster Whisper: https://github.com/SYSTRAN/faster-whisper — MIT.
 - CTranslate2: https://github.com/OpenNMT/CTranslate2 — MIT.
