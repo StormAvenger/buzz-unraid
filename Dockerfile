@@ -23,6 +23,7 @@ COPY requirements/cu126/*.lock /usr/share/buzz-container/
 COPY LICENSE THIRD_PARTY_NOTICES.md /usr/share/buzz-container/
 COPY licenses/ /usr/share/buzz-container/licenses/
 RUN chmod +x /startapp.sh /etc/cont-init.d/55-buzz-storage.sh /etc/cont-init.d/56-buzz-status.sh \
+        /etc/cont-init.d/57-buzz-microphone.sh /opt/buzz/start.sh \
     && printf '%s\n' "${IMAGE_VERSION}" > /usr/share/buzz-container/VERSION \
     && mkdir -p /input /uploads /output \
     && set-cont-env APP_NAME "Buzz" \
@@ -55,4 +56,6 @@ ENV PATH="/opt/venv/bin:${PATH}" \
 EXPOSE 5800
 HEALTHCHECK --interval=30s --timeout=10s --start-period=120s --retries=3 \
     CMD ["/opt/venv/bin/python", "/opt/buzz/healthcheck.py"]
+# Applies BUZZ_MICROPHONE before the base init (/init) reads its settings.
+CMD ["/opt/buzz/start.sh"]
 # The GUI base supplies the entrypoint and runs /startapp.sh as USER_ID:GROUP_ID.

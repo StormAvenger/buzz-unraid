@@ -118,6 +118,7 @@
     outline-offset: 3px;
 }
 #buzz-toolbar button:disabled { opacity: .5; cursor: default; }
+#buzz-toolbar #buzz-mic[aria-pressed="true"] { border-color: var(--buzz-accent); color: var(--buzz-accent); }
 #buzz-toolbar #buzz-diagnostics { background: transparent; border-color: transparent; color: var(--buzz-muted); }
 #buzz-toolbar #buzz-diagnostics:hover { background: var(--buzz-hover); }
 #buzz-toolbar i { margin-right: 6px; }

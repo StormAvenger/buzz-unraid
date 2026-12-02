@@ -1,11 +1,14 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MIT
-"""Add Buzz's toolbar and a small file-manager API to the pinned GUI base."""
+"""Add Buzz's toolbar, a small file-manager API and microphone proxy mode to the pinned GUI base."""
 from pathlib import Path
 import argparse
 
 
 PATCHES = (
+    ("../../etc/cont-init.d/10-web-microphone.sh", 'if is-bool-val-false "${SECURE_CONNECTION:-0}"; then', """# Buzz: an HTTPS reverse proxy (for example Tailscale Serve) also gives the
+# browser the secure context it needs, so BUZZ_MICROPHONE=proxy skips this check.
+if is-bool-val-false "${SECURE_CONNECTION:-0}" && [ "${BUZZ_MICROPHONE:-off}" != proxy ]; then"""),
     ("service-worker.js", "    // File-manager downloads are large, one-off GETs; do not cache them.", """    // Status is live data, not an offline shell asset.
     if (url.pathname.endsWith('/buzz-status.json')) return false;
 
