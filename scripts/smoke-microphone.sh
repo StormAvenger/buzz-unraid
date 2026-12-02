@@ -61,7 +61,8 @@ tone = struct.pack(f"<{rate}h", *(int(8000 * math.sin(2 * math.pi * 440 * i / ra
 stop = threading.Event()
 def feed():
     # Stand-in for the browser stream: same s16le/48 kHz/mono format, real-time pace.
-    with open("/tmp/vnc-microphone.fifo", "wb", buffering=0) as fifo:
+    # No O_CREAT: protected_fifos refuses it for FIFOs in sticky /tmp, even as root.
+    with os.fdopen(os.open("/tmp/vnc-microphone.fifo", os.O_WRONLY), "wb", buffering=0) as fifo:
         while not stop.is_set():
             for offset in range(0, len(tone), 1920):
                 if stop.is_set():
