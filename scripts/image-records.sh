@@ -14,4 +14,5 @@ docker run --rm -v /var/run/docker.sock:/var/run/docker.sock:ro \
     -v "$PWD/$output:/reports" \
     ghcr.io/aquasecurity/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36 image \
     --scanners vuln --format json --output /reports/image-scan.json "$image"
+python3 scripts/security-summary.py "$output/image-scan.json" "$output/SECURITY-SUMMARY.md"
 python3 scripts/check-image-scan.py "$output/image-scan.json"
