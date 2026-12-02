@@ -21,6 +21,9 @@ toolbar.innerHTML = `
         <button id="buzz-download" type="button" disabled>
             <i class="fas fa-download" aria-hidden="true"></i> Download transcripts
         </button>
+        <button id="buzz-files" type="button" disabled>
+            <i class="fas fa-folder-open" aria-hidden="true"></i> Manage files
+        </button>
     </nav>
     <input id="buzz-upload-input" type="file" multiple hidden>
     <span id="buzz-transfer-status" role="status" class="visually-hidden">Connecting to file tools</span>`;
@@ -30,6 +33,7 @@ setupStatus(toolbar, UI);
 const uploadButton = document.getElementById('buzz-upload');
 const homeButton = document.getElementById('buzz-home');
 const downloadButton = document.getElementById('buzz-download');
+const filesButton = document.getElementById('buzz-files');
 const picker = document.getElementById('buzz-upload-input');
 const status = document.getElementById('buzz-transfer-status');
 const modal = document.getElementById('fmgr_modal');
@@ -45,7 +49,7 @@ let mode = null;
 let pendingFiles = null;
 const updateReady = () => {
     const ready = !sidebarButton.classList.contains('noVNC_hidden');
-    uploadButton.disabled = downloadButton.disabled = !ready;
+    uploadButton.disabled = downloadButton.disabled = filesButton.disabled = !ready;
     status.textContent = ready ? 'File tools ready' : 'File tools unavailable';
 };
 new MutationObserver(updateReady).observe(sidebarButton, {attributes: true, attributeFilter: ['class']});
@@ -80,17 +84,39 @@ new ResizeObserver(() => {
     window.dispatchEvent(new Event('resize'));
 }).observe(toolbar);
 
+const MODES = {
+    upload: {
+        title: 'Upload files',
+        help: 'After uploading, click + in Buzz and open your recordings from /uploads.',
+        folder: '/uploads',
+        empty: 'Your uploaded recordings will appear here.',
+    },
+    download: {
+        title: 'Download transcripts',
+        help: 'Choose a transcript or subtitle below to save it to your computer.',
+        folder: '/output',
+        empty: 'No transcripts yet. Completed exports will appear here.',
+    },
+    // Full base file manager: folders, rename and delete within the allowed paths.
+    manage: {
+        title: 'Manage files',
+        help: 'Make folders, rename or delete files in /output and /uploads. '
+            + 'Deleting is permanent. /input is read-only.',
+        folder: '/output',
+        empty: 'This folder is empty.',
+    },
+};
+
 function openManager(nextMode, files = null) {
     mode = nextMode;
     pendingFiles = files;
-    modal.classList.add('buzz-transfer-mode');
+    modal.classList.toggle('buzz-transfer-mode', mode !== 'manage');
     modal.classList.toggle('buzz-download-mode', mode === 'download');
-    title.textContent = mode === 'upload' ? 'Upload files' : 'Download transcripts';
-    help.textContent = mode === 'upload'
-        ? 'After uploading, click + in Buzz and open your recordings from /uploads.'
-        : 'Choose a transcript or subtitle below to save it to your computer.';
+    modal.classList.toggle('buzz-manage-mode', mode === 'manage');
+    title.textContent = MODES[mode].title;
+    help.textContent = MODES[mode].help;
     // Open first so the base's shown.bs.modal handler cannot reset the folder.
-    FileManager.open(mode === 'upload' ? '/uploads' : '/output');
+    FileManager.open(MODES[mode].folder);
     bootstrap.Modal.getOrCreateInstance(modal).show();
 }
 
@@ -102,6 +128,7 @@ picker.addEventListener('change', () => {
     if (picker.files.length) openManager('upload', picker.files);
 });
 downloadButton.addEventListener('click', () => openManager('download'));
+filesButton.addEventListener('click', () => openManager('manage'));
 
 // Wait for the server to confirm /uploads before starting any selected files.
 FileManager.addEventListener('directory', path => {
@@ -121,11 +148,15 @@ FileManager.addEventListener('directory', path => {
             empty.className = 'buzz-empty-files text-body-secondary py-4 text-center';
             list.after(empty);
         }
-        empty.textContent = mode === 'download'
-            ? 'No transcripts yet. Completed exports will appear here.'
-            : 'Your uploaded recordings will appear here.';
+        empty.textContent = MODES[mode].empty;
     } else if (empty) {
         empty.remove();
+    }
+    // At the root, entries are the mapped folders themselves. Renaming one breaks
+    // its mapping and deleting one would empty the whole share, so offer neither.
+    for (const button of list.querySelectorAll(
+        '[data-fmgr-file-action="rename"], [data-fmgr-file-action="delete"]')) {
+        button.hidden = path === '/';
     }
     for (const button of list.querySelectorAll('[data-fmgr-file-action="download"]')) {
         const name = button.closest('.fmgr-file-list-entry').getAttribute('data-fmgr-file-name');
@@ -137,7 +168,7 @@ FileManager.addEventListener('directory', path => {
 modal.addEventListener('hidden.bs.modal', () => {
     mode = null;
     pendingFiles = null;
-    modal.classList.remove('buzz-transfer-mode', 'buzz-download-mode');
+    modal.classList.remove('buzz-transfer-mode', 'buzz-download-mode', 'buzz-manage-mode');
     title.textContent = 'File Manager';
     help.textContent = '';
     modal.querySelector('.buzz-empty-files')?.remove();
