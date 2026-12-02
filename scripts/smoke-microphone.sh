@@ -38,7 +38,8 @@ start_healthy() {
     exit 1
 }
 
-# Internal cont-env values are not part of `docker exec`'s environment.
+# start.sh exports the base settings to the init process (PID 1), and internal
+# cont-env values live in /tmp/.cont-env-internal; neither reaches `docker exec`.
 in_container() {
     # A stalled audio path must fail the check, not hang CI.
     timeout 180 docker exec -i "$@"
@@ -48,8 +49,9 @@ start_healthy proxy
 in_container "$buzz_name" sh -c '. /tmp/.cont-env-internal && exec python -' <<'PY'
 import json, math, os, struct, threading, time
 from pathlib import Path
-assert os.environ.get("WEB_MICROPHONE") == "1"
-assert os.environ.get("SECURE_CONNECTION") in (None, "0")
+init_env = dict(item.split("=", 1) for item in Path("/proc/1/environ").read_text().split("\0") if "=" in item)
+assert init_env.get("WEB_MICROPHONE") == "1", init_env.get("WEB_MICROPHONE")
+assert init_env.get("SECURE_CONNECTION") == "0", init_env.get("SECURE_CONNECTION")
 assert json.loads(Path("/tmp/.webdata.json").read_text())["microphoneSupport"] is True
 assert "type pulse" in Path("/etc/asound.conf").read_text()
 import numpy as np
@@ -85,9 +87,11 @@ cleanup
 
 start_healthy https
 in_container "$buzz_name" sh -c '. /tmp/.cont-env-internal && exec python -' <<'PY'
-import os, ssl
+import ssl
+from pathlib import Path
 from urllib.request import urlopen
-assert os.environ.get("WEB_MICROPHONE") == "1" and os.environ.get("SECURE_CONNECTION") == "1"
+init_env = dict(item.split("=", 1) for item in Path("/proc/1/environ").read_text().split("\0") if "=" in item)
+assert init_env.get("WEB_MICROPHONE") == "1" and init_env.get("SECURE_CONNECTION") == "1", init_env
 with urlopen("https://127.0.0.1:5800/", context=ssl._create_unverified_context()) as response:
     assert response.status == 200 and b"buzz-startup" in response.read()
 print("PASS: BUZZ_MICROPHONE=https serves the web page over HTTPS and is healthy")

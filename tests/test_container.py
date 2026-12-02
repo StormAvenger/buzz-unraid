@@ -105,7 +105,8 @@ class HealthTests(unittest.TestCase):
         import os
         process = types.SimpleNamespace(read_bytes=lambda: b"python\0-m\0buzz\0")
         cases = (({"BUZZ_MICROPHONE": "https"}, "https://"), ({"BUZZ_MICROPHONE": "proxy"}, "http://"),
-                 ({"BUZZ_MICROPHONE": "https", "SECURE_CONNECTION": "0"}, "http://"), ({}, "http://"))
+                 ({"BUZZ_MICROPHONE": "https", "SECURE_CONNECTION": "0"}, "https://"),
+                 ({"SECURE_CONNECTION": "1"}, "https://"), ({}, "http://"))
         for env, scheme in cases:
             with self.subTest(env=env):
                 with patch.dict(os.environ, env, clear=True), \
