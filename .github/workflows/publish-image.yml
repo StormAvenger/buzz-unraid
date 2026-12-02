@@ -44,6 +44,8 @@ jobs:
           docker compose -f compose.yaml -f compose.nvidia.yaml config --quiet
           sh scripts/check-build-context.sh
       - name: Build from approved dependencies pinned by digest
+        env:
+          BUZZ_RELEASE_LOOKUP_TOKEN: ${{ github.token }}
         run: >-
           python3 scripts/dependency.py build --image "$IMAGE:$VERSION"
           --version "$VERSION" --revision "$GITHUB_SHA"
@@ -52,6 +54,8 @@ jobs:
       - name: Inventory and scan the complete app image
         run: sh scripts/image-records.sh "$IMAGE:$VERSION" release-output
       - name: Link matching dependency sources and package notices
+        env:
+          BUZZ_RELEASE_LOOKUP_TOKEN: ${{ github.token }}
         run: python3 scripts/dependency.py link release-output
       - name: Preserve release preparation records
         if: always()

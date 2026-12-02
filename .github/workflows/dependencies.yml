@@ -36,6 +36,8 @@ jobs:
           echo "DEP_IMAGE=ghcr.io/stormavenger/buzz-unraid-deps:cu126-$KEY" >> "$GITHUB_ENV"
       - name: Reuse an existing complete publication
         id: existing
+        env:
+          BUZZ_RELEASE_LOOKUP_TOKEN: ${{ github.token }}
         run: |
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             python3 scripts/dependency.py resolve
@@ -108,6 +110,9 @@ jobs:
             --repo "$GITHUB_REPOSITORY" --clobber
       - name: Verify public anonymous dependency access and source records
         if: steps.existing.outputs.complete != 'true'
+        env:
+          # Release metadata lookups only; asset downloads and the image pull stay anonymous.
+          BUZZ_RELEASE_LOOKUP_TOKEN: ${{ github.token }}
         run: |
           mkdir -p /tmp/buzz-anonymous-docker
           DOCKER_CONFIG=/tmp/buzz-anonymous-docker python3 scripts/dependency.py resolve
