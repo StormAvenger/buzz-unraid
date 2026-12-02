@@ -101,6 +101,20 @@ class HealthTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "503"):
                 health.main()
 
+    def test_microphone_https_mode_probes_https(self):
+        import os
+        process = types.SimpleNamespace(read_bytes=lambda: b"python\0-m\0buzz\0")
+        cases = (({"BUZZ_MICROPHONE": "https"}, "https://"), ({"BUZZ_MICROPHONE": "proxy"}, "http://"),
+                 ({"BUZZ_MICROPHONE": "https", "SECURE_CONNECTION": "0"}, "https://"),
+                 ({"SECURE_CONNECTION": "1"}, "https://"), ({}, "http://"))
+        for env, scheme in cases:
+            with self.subTest(env=env):
+                with patch.dict(os.environ, env, clear=True), \
+                        patch.object(health, "urlopen", return_value=self.response()) as opened, \
+                        patch.object(health.Path, "glob", return_value=[process]):
+                    health.main()
+                self.assertTrue(opened.call_args.args[0].startswith(scheme))
+
     def test_process_exit_race_is_tolerated(self):
         exited = types.SimpleNamespace(read_bytes=lambda: (_ for _ in ()).throw(FileNotFoundError()))
         process = types.SimpleNamespace(read_bytes=lambda: b"python\0-m\0buzz\0")
@@ -119,6 +133,13 @@ class UnraidTemplateTests(unittest.TestCase):
             self.assertEqual(mappings[target]["Mode"], "rw")
         self.assertEqual(mappings["USER_ID"]["Default"], "99")
         self.assertEqual(mappings["GROUP_ID"]["Default"], "100")
+        # The browser microphone is opt-in and shown on the main template page.
+        microphone = mappings["BUZZ_MICROPHONE"]
+        self.assertEqual(microphone["Default"].split("|"), ["off", "proxy", "https"])
+        self.assertEqual(microphone["Display"], "always")
+        microphone_value = next(entry.text for entry in root.findall("Config")
+                                if entry.attrib["Target"] == "BUZZ_MICROPHONE")
+        self.assertEqual(microphone_value, "off")
 
 
 class DependencyLockTests(unittest.TestCase):

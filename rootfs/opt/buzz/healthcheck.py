@@ -7,7 +7,12 @@ from urllib.request import urlopen
 
 
 def main():
-    scheme = "https" if os.getenv("SECURE_CONNECTION", "0") == "1" else "http"
+    secure = os.getenv("SECURE_CONNECTION", "0")
+    # start.sh enables HTTPS for the init process only; Docker health checks
+    # still see the image default, so derive it from the same setting.
+    if os.getenv("BUZZ_MICROPHONE") == "https":
+        secure = "1"
+    scheme = "https" if secure == "1" else "http"
     port = os.getenv("WEB_LISTENING_PORT", "5800")
     if scheme == "https":
         # Loopback readiness probe only; the base generates a self-signed cert.

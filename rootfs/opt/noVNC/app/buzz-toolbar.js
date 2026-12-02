@@ -15,6 +15,9 @@ toolbar.innerHTML = `
         <button id="buzz-home" type="button" disabled title="Close live recording and return to the main page">
             <i class="fas fa-arrow-left" aria-hidden="true"></i> Back to main page
         </button>
+        <button id="buzz-mic" type="button" hidden aria-pressed="false">
+            <i class="fas fa-microphone-slash" aria-hidden="true"></i> <span>Microphone off</span>
+        </button>
         <button id="buzz-upload" type="button" disabled>
             <i class="fas fa-upload" aria-hidden="true"></i> Upload files
         </button>
@@ -77,6 +80,36 @@ homeButton.addEventListener('click', () => {
     }
     desktop.focus();
 });
+
+// Browser microphone (opt-in BUZZ_MICROPHONE): mirror the base's sidebar control,
+// which owns permission, device choice and streaming. Hidden when the option is off.
+const micSection = document.getElementById('noVNC_microphone_section');
+const micBase = document.getElementById('noVNC_microphone_button');
+const micButton = document.getElementById('buzz-mic');
+const micIcon = micButton.querySelector('i');
+const micLabel = micButton.querySelector('span');
+const updateMic = () => {
+    micButton.hidden = !micSection || !micBase || micSection.classList.contains('noVNC_hidden');
+    if (micButton.hidden) return;
+    const on = micBase.getAttribute('aria-pressed') === 'true';
+    // Browsers only expose microphones to https:// pages (or localhost).
+    const secure = window.isSecureContext;
+    micButton.disabled = !secure || micBase.disabled;
+    micButton.setAttribute('aria-pressed', String(on));
+    micIcon.className = `fas ${on ? 'fa-microphone' : 'fa-microphone-slash'}`;
+    micLabel.textContent = !secure ? 'Mic needs HTTPS' : on ? 'Microphone on' : 'Microphone off';
+    micButton.title = secure ? micBase.title
+        : 'Open Buzz from an https:// address to use your microphone.';
+};
+if (micSection && micBase) {
+    new MutationObserver(updateMic).observe(micSection, {attributes: true, attributeFilter: ['class']});
+    new MutationObserver(updateMic).observe(micBase,
+        {attributes: true, attributeFilter: ['disabled', 'aria-pressed', 'title']});
+    micButton.addEventListener('click', () => {
+        if (!micBase.disabled) micBase.click();
+    });
+}
+updateMic();
 
 // Keep the desktop below the toolbar and resize it on narrow screens as well.
 new ResizeObserver(() => {
