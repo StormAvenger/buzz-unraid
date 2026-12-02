@@ -22,17 +22,17 @@ The Docker healthcheck also requires the real window heartbeat. Build checks exe
 
 ## Version pins
 
-- GUI base: `jlesage/baseimage-gui:ubuntu-24.04-v4.14.0`.
-- Build tool: `ghcr.io/astral-sh/uv:0.13.7`.
+- GUI base: `jlesage/baseimage-gui:ubuntu-24.04-v4.15.1`.
+- Build tool: `ghcr.io/astral-sh/uv:0.13.12`.
 - Buzz: published Linux wheel `1.4.5`, including bundled Whisper.cpp and Demucs code.
 - Python: Ubuntu 24.04's Python 3.12, matching that Buzz wheel.
 - PyTorch/torchaudio: `2.10.0+cu126` via explicit official wheel URLs.
-- Faster Whisper: `1.2.1`; CTranslate2: `4.6.2`; NumPy: `1.26.4`.
+- Faster Whisper: `1.2.1`; CTranslate2: `4.9.1`; NumPy: `1.26.4`.
 - All Python runtime dependencies are version-and-hash locked for Linux x86_64/glibc 2.39. Build bootstrap dependencies are locked separately.
 
 OS packages are refreshed in dependency builds using the pinned GUI base's `upg-pkg all` helper, which runs `apt-get upgrade` after preparing the base's log symlink and account files; bump the reviewed `requirements/cu126/os-refresh` date to invalidate the cached upgrade layer and dependency key. App-only builds reuse the approved dependency image. The GUI base and uv build-tool images are pinned to immutable registry digests. Ubuntu packages still depend on the repositories at build time; this project does not claim byte-identical image builds.
 
-Regenerate locks with uv 0.13.7 and `sh scripts/lock-dependencies.sh`. Review the changes before rebuilding; no startup-time dependency installs are configured.
+Regenerate locks with uv 0.13.12 and `sh scripts/lock-dependencies.sh`. Review the changes before rebuilding; no startup-time dependency installs are configured.
 
 ## Deliberate compatibility overrides
 
@@ -83,3 +83,13 @@ First-run seeding uses Buzz's QSettings API, its actual `file_transcriber` prefe
 9. Verify bundled third-party licenses/source obligations and image scan results; pin base digests; publish a versioned image only after these gates pass.
 
 The normal GitHub workflow builds and tests only. The dependency publisher runs for reviewed dependency inputs on main and requires release-environment approval; it scans both images and collects matching upstream sources once. Publish image runs on app releases, builds from the approved dependency digest, smoke-tests and scans the full app, attaches fresh app inventory/notices and exact dependency-source links, then pushes versioned app images using the temporary repository token. App-only commits do not publish dependency images. Manual dispatch defaults to preparation without publishing. See PUBLISHING.md before the first public image release.
+
+## December base and inference refresh
+
+The GUI base 4.15.1 adds upstream desktop fixes and inherits 4.15.0's audio/display changes. Browser microphone use remains unverified for this container; it is not a release claim. Guarded web patches were checked against the actual 4.15.1 source tree before CI.
+
+CTranslate2 4.9.1's official Linux build recipe uses CUDA 12.8 but explicitly compiles `60-real` and `61-real`, retaining Pascal targets. Its runtime compatibility with this cu126 environment must pass the container checks and a separate GTX 1080 transcription test. The PyTorch/torchaudio pair remains 2.10.0+cu126 with matching TorchCodec 0.10.0; a newer version alone does not justify dropping Pascal compatibility.
+
+The base and uv index digests were obtained from the public Docker Hub and GHCR registry manifests respectively, with SHA-256 computed over the returned index bytes. uv 0.13.12's local release archive was checked against its official SHA-256 asset before lock generation. The runtime lock changes only CTranslate2's version/hashes and its removed setuptools dependency comment; the bootstrap lock is unchanged. Updated base recipes and additional GTK3, H.264 and microphone library sources are included in the corresponding-source inputs.
+
+The refresh is gated with Trivy 0.77.0, pinned to its anonymous GHCR index digest verified from the registry response bytes. This ensures the dependency PR itself uses the updated scanner before merge; the HIGH/CRITICAL policy is unchanged.
