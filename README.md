@@ -9,7 +9,7 @@ The real [Buzz](https://github.com/chidiwilliams/buzz) desktop in your browser, 
 
 - Real Buzz desktop, accessible in a browser.
 - NVIDIA GPU acceleration for transcription.
-- Upload files and download transcripts from the toolbar.
+- Upload files, download transcripts and manage files (folders, rename, delete) from the toolbar.
 - Persistent settings, models, and history.
 - Startup and GPU status with private diagnostics.
 
@@ -36,7 +36,8 @@ Everything else is prefilled under **Show more settings**.
 2. Click Buzz’s **+** button. The picker defaults to `/uploads`; after selecting another folder, Buzz remembers it. Open `/input` for existing server recordings.
 3. Start with **Faster Whisper → Small**, choose transcription options, and start processing.
 4. Click **Download transcripts** to save finished TXT, SRT, or VTT files. Exports also appear in your Output folder.
-5. Use **Back to main page** to leave live recording without stopping file jobs.
+5. Click **Manage files** to make folders, rename, or delete old transcripts and uploads. Deleting is permanent; `/input` stays read-only.
+6. Use **Back to main page** to leave live recording without stopping file jobs.
 
 ## Folders
 
