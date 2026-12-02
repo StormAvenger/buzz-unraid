@@ -12,6 +12,7 @@ The real [Buzz](https://github.com/chidiwilliams/buzz) desktop in your browser, 
 - Upload files, download transcripts and manage files (folders, rename, delete) from the toolbar.
 - Persistent settings, models, and history.
 - Startup and GPU status with private diagnostics.
+- Optional browser microphone for live recording.
 
 ## Requirements & supported hardware
 
@@ -50,6 +51,18 @@ Everything else is prefilled under **Show more settings**.
 
 Writable folders must allow Unraid’s default user/group **99:100** (`nobody:users`) to write.
 
+## Browser microphone (optional)
+
+Buzz's live recording can use your browser's microphone. It is off by default. Browsers only allow microphones on `https://` pages, so choose how you open Buzz with **Browser microphone** on the template's main page:
+
+| Setting | When to use it | Open Buzz at |
+|---|---|---|
+| `off` | Default; no microphone | `http://SERVER-IP:8088` |
+| `proxy` | You already reach Buzz through HTTPS, e.g. Tailscale Serve or a reverse proxy | Your proxy's `https://` address |
+| `https` | No proxy; Buzz serves HTTPS itself with a self-signed certificate | `https://SERVER-IP:8088` (accept the browser warning; the WebUI shortcut still opens `http://`) |
+
+Click **Apply**, open Buzz at the matching address, then click **Microphone** in the top bar and allow access. Your browser's microphone becomes Buzz's default input for live recording. With `https`, point any Tailscale Serve or proxy at `https+insecure://localhost:5800` instead of `http://`. Existing installations that do not show the setting can add a Variable with key `BUZZ_MICROPHONE`.
+
 ## Updates & backups
 
 `:beta` receives early-access builds and may be less tested on hardware.
@@ -87,7 +100,7 @@ This is a single-user session: browser connections share the desktop and history
 
 ## Limitations
 
-No microphone forwarding. Browser audio playback is unverified. Buzz plugins needing extra Python packages are unsupported. Faster Whisper is the tested backend.
+Browser microphone is opt-in and verified in CI with a test tone; real browsers and microphones vary. Browser audio playback is unverified. Buzz plugins needing extra Python packages are unsupported. Faster Whisper is the tested backend.
 
 ## Support
 

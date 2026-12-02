@@ -40,6 +40,11 @@ assert report["cpu_mode"] is True
 assert report["gpu"]["state"] in {"checking", "unavailable", "failed", "timeout"}
 with urlopen("http://127.0.0.1:5800/") as response:
     assert b"buzz-startup" in response.read()
+# Microphone off (default): ALSA keeps its stock default device.
+assert not Path("/etc/asound.conf").exists()
+for folder in (Path("/usr/share/alsa/alsa.conf.d"), Path("/etc/alsa/conf.d")):
+    for conf in (folder.glob("*.conf") if folder.is_dir() else ()):
+        assert not conf.exists() or "pcm.!default" not in conf.read_text(), conf
 '
         docker exec --user 99:100 "$buzz_name" python /opt/buzz/check-install.py
         docker exec --user 99:100 "$buzz_name" python -c \
@@ -49,6 +54,9 @@ with urlopen("http://127.0.0.1:5800/") as response:
         docker exec "$buzz_name" python -c \
             'from pathlib import Path; assert all((Path(p)/"smoke.txt").read_text() == "persistent" for p in ("/config", "/uploads", "/output"))'
         printf '%s\n' 'PASS: browser readiness, Buzz startup, user writes and restart persistence'
+        cleanup
+        buzz_created=0
+        sh "$(dirname "$0")/smoke-microphone.sh" "$buzz_image"
         exit 0
     fi
     if [ "$(docker inspect --format '{{.State.Running}}' "$buzz_name")" != true ]; then
