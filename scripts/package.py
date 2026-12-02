@@ -9,7 +9,8 @@ FILES = (
     "Dockerfile", "Dockerfile.deps", "README.md", "THIRD_PARTY_NOTICES.md", "compose.yaml",
     "compose.nvidia.yaml", ".env.example", ".dockerignore", ".gitignore",
     ".github/workflows/container.yml", ".github/workflows/dependencies.yml", ".github/workflows/publish-image.yml",
-    "LICENSE", "icon.svg", "icon.png", "DESIGN.md", "ca_profile.xml", "AGENTS.md", ".github/PULL_REQUEST_TEMPLATE.md",
+    "LICENSE", "SECURITY.md", "icon.svg", "icon.png", "DESIGN.md", "ca_profile.xml",
+    "AGENTS.md", ".github/PULL_REQUEST_TEMPLATE.md",
 )
 DIRECTORIES = ("rootfs", "scripts", "requirements", "docs", "unraid", "tests", "licenses", "templates")
 

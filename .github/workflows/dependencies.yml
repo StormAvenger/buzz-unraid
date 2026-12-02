@@ -25,7 +25,7 @@ jobs:
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - name: Identify immutable dependency inputs
@@ -66,16 +66,18 @@ jobs:
           python3 scripts/collect-sources.py dependency-output/inventory.json dependency-output
       - name: Preserve preparation records
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: dependency-preparation-records
           retention-days: 7
           path: |
             dependency-output/*.json
+            dependency-output/SECURITY-SUMMARY.md
             dependency-output/*.txt
             dependency-output/SHA256SUMS
             dependency-output/notices.tar.gz
             release-output/*.json
+            release-output/SECURITY-SUMMARY.md
           if-no-files-found: ignore
       - name: Attach corresponding sources before image publication
         if: steps.existing.outputs.complete != 'true'
@@ -84,11 +86,11 @@ jobs:
             --title "cu126 dependency sources $KEY" \
             --notes "Immutable dependency image sources and notices. App releases link here; this is not an app update. Publication is complete only when dependency-image.json and SHA256SUMS are present." \
             --repo "$GITHUB_REPOSITORY" \
-            dependency-output/*.json dependency-output/*.txt dependency-output/SHA256SUMS \
+            dependency-output/*.json dependency-output/SECURITY-SUMMARY.md dependency-output/*.txt dependency-output/SHA256SUMS \
             dependency-output/notices.tar.gz dependency-output/sources.tar.part*
       - name: Authenticate to GHCR
         if: steps.existing.outputs.complete != 'true'
-        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: ghcr.io
           username: ${{ github.actor }}

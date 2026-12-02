@@ -8,6 +8,7 @@ bootstrap fallback. All inventories come from clean images without user data.
 import argparse
 import hashlib
 import json
+import os
 from pathlib import Path
 import re
 import subprocess
@@ -48,9 +49,15 @@ def tag(key):
 
 
 def get(url):
-    with urlopen(Request(url, headers={'User-Agent': 'buzz-unraid-release',
-                                      'Accept': 'application/vnd.github+json'}), timeout=90) as response:
+    request = Request(url, headers={'User-Agent': 'buzz-unraid-release',
+                                    'Accept': 'application/vnd.github+json'})
+    token = os.environ.get('BUZZ_RELEASE_LOOKUP_TOKEN')
+    if token and url.startswith(API + '/releases/tags/'):
+        # Authenticate metadata only. Asset downloads and redirects stay anonymous.
+        request.add_unredirected_header('Authorization', f'Bearer {token}')
+    with urlopen(request, timeout=90) as response:
         return response.read()
+
 
 
 def validate_record(record, key):

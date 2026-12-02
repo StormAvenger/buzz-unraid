@@ -80,4 +80,6 @@ For an issue status reply before a fix ships: "Not yet. The fix is coming in vX.
 
 ## In this repository
 
-- GitHub release notes start with the header. Evidence, digests and known limits stay in the technical section, as before.
+Release notes start with the three-line update header. Follow it with **What's new**, **Upgrade notes**, **Known limitations**, and **Security**. In **Security**, link the release's `SECURITY-SUMMARY.md` and `image-scan.json` on one line. Mark those assets as pending until the publishing job attaches them.
+
+Finish with a collapsed `<details>` block whose summary is **Technical details**. Put the image digest, source revision, dependency image and key, matching source release, and relevant workflow links there. Record the published digest after the workflow succeeds.
