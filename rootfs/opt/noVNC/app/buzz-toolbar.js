@@ -81,7 +81,7 @@ homeButton.addEventListener('click', () => {
     desktop.focus();
 });
 
-// Browser microphone (opt-in BUZZ_MICROPHONE): mirror the base's sidebar control,
+// Browser microphone (BUZZ_MICROPHONE, default on): mirror the base's sidebar control,
 // which owns permission, device choice and streaming. Hidden when the option is off.
 const micSection = document.getElementById('noVNC_microphone_section');
 const micBase = document.getElementById('noVNC_microphone_button');
@@ -99,7 +99,8 @@ const updateMic = () => {
     micIcon.className = `fas ${on ? 'fa-microphone' : 'fa-microphone-slash'}`;
     micLabel.textContent = !secure ? 'Mic needs HTTPS' : on ? 'Microphone on' : 'Microphone off';
     micButton.title = secure ? micBase.title
-        : 'Open Buzz from an https:// address to use your microphone.';
+        : 'Browsers only allow microphones on https:// pages. Open Buzz through your HTTPS proxy '
+            + '(for example Tailscale Serve) or the Secure web port: https://SERVER-IP:8448.';
 };
 if (micSection && micBase) {
     new MutationObserver(updateMic).observe(micSection, {attributes: true, attributeFilter: ['class']});

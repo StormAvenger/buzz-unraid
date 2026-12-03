@@ -1,9 +1,10 @@
 #!/bin/sh
 # SPDX-License-Identifier: MIT
-# Disposable checks for the opt-in browser microphone (BUZZ_MICROPHONE).
-# proxy: a test tone written to the base's Remote Microphone pipe must reach
-#        Buzz's recording path (PortAudio -> ALSA default -> PulseAudio).
-# https: the container must serve HTTPS itself and still pass its health check.
+# Disposable checks for the browser microphone (BUZZ_MICROPHONE, default on).
+# on:  a test tone written to the base's Remote Microphone pipe must reach
+#      Buzz's recording path (PortAudio -> ALSA default -> PulseAudio), and the
+#      secure web port must serve HTTPS while the web port stays HTTP.
+# off: no microphone service, ALSA routing or secure listener.
 set -eu
 buzz_image=${1:?image}
 buzz_name=""
@@ -18,9 +19,13 @@ trap cleanup EXIT INT TERM
 
 start_healthy() {
     buzz_name="buzz-smoke-mic-$1-$$"
+    mode_env=""
+    if [ "$1" != default ]; then
+        mode_env="BUZZ_MICROPHONE=$1"
+    fi
     docker create --name "$buzz_name" --platform linux/amd64 --shm-size=1g \
         -v /config -v /uploads -v /output \
-        -e BUZZ_FORCE_CPU=true -e BUZZ_MICROPHONE="$1" "$buzz_image" >/dev/null
+        -e BUZZ_FORCE_CPU=true ${mode_env:+-e "$mode_env"} "$buzz_image" >/dev/null
     docker start "$buzz_name" >/dev/null
     attempt=0
     while [ "$attempt" -lt 60 ]; do
@@ -45,13 +50,19 @@ in_container() {
     timeout 180 docker exec -i "$@"
 }
 
-start_healthy proxy
+start_healthy default
 in_container "$buzz_name" sh -c '. /tmp/.cont-env-internal && exec python -' <<'PY'
 import json, math, os, struct, threading, time
 from pathlib import Path
 init_env = dict(item.split("=", 1) for item in Path("/proc/1/environ").read_text().split("\0") if "=" in item)
 assert init_env.get("WEB_MICROPHONE") == "1", init_env.get("WEB_MICROPHONE")
 assert init_env.get("SECURE_CONNECTION") == "0", init_env.get("SECURE_CONNECTION")
+import ssl
+from urllib.request import urlopen
+with urlopen("http://127.0.0.1:5800/") as response:
+    assert b"buzz-startup" in response.read()
+with urlopen("https://127.0.0.1:5801/", context=ssl._create_unverified_context()) as response:
+    assert b"buzz-startup" in response.read()
 assert json.loads(Path("/tmp/.webdata.json").read_text())["microphoneSupport"] is True
 assert "type pulse" in Path("/etc/asound.conf").read_text()
 import numpy as np
@@ -86,16 +97,18 @@ assert device[\"max_input_channels\"] >= 1, device
 print(\"PASS: app user default input:\", device[\"name\"])"'
 cleanup
 
-start_healthy https
+start_healthy off
 in_container "$buzz_name" sh -c '. /tmp/.cont-env-internal && exec python -' <<'PY'
-import ssl
+import json, socket
 from pathlib import Path
-from urllib.request import urlopen
 init_env = dict(item.split("=", 1) for item in Path("/proc/1/environ").read_text().split("\0") if "=" in item)
-assert init_env.get("WEB_MICROPHONE") == "1" and init_env.get("SECURE_CONNECTION") == "1", init_env
-with urlopen("https://127.0.0.1:5800/", context=ssl._create_unverified_context()) as response:
-    assert response.status == 200 and b"buzz-startup" in response.read()
-print("PASS: BUZZ_MICROPHONE=https serves the web page over HTTPS and is healthy")
+assert init_env.get("WEB_MICROPHONE") == "0", init_env.get("WEB_MICROPHONE")
+assert json.loads(Path("/tmp/.webdata.json").read_text())["microphoneSupport"] is False
+assert not Path("/etc/asound.conf").exists()
+assert ":5801" not in Path("/var/tmp/nginx/listen.conf").read_text()
+with socket.socket() as probe:
+    assert probe.connect_ex(("127.0.0.1", 5801)) != 0
+print("PASS: BUZZ_MICROPHONE=off disables the microphone, ALSA routing and the secure port")
 PY
 cleanup
 printf '%s\n' 'PASS: browser microphone modes'

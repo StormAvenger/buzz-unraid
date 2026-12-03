@@ -12,7 +12,7 @@ The real [Buzz](https://github.com/chidiwilliams/buzz) desktop in your browser, 
 - Upload files, download transcripts and manage files (folders, rename, delete) from the toolbar.
 - Persistent settings, models, and history.
 - Startup and GPU status with private diagnostics.
-- Optional browser microphone for live recording.
+- Browser microphone for live recording, with an on/off button in the top bar.
 
 ## Requirements & supported hardware
 
@@ -51,17 +51,17 @@ Everything else is prefilled under **Show more settings**.
 
 Writable folders must allow Unraid’s default user/group **99:100** (`nobody:users`) to write.
 
-## Browser microphone (optional)
+## Browser microphone
 
-Buzz's live recording can use your browser's microphone. It is off by default. Browsers only allow microphones on `https://` pages, so choose how you open Buzz with **Browser microphone** on the template's main page:
+Buzz's live recording can use the microphone of the device you're browsing from. It is available by default; nothing is recorded until you turn it on.
 
-| Setting | When to use it | Open Buzz at |
-|---|---|---|
-| `off` | Default; no microphone | `http://SERVER-IP:8088` |
-| `proxy` | You already reach Buzz through HTTPS, e.g. Tailscale Serve or a reverse proxy | Your proxy's `https://` address |
-| `https` | No proxy; Buzz serves HTTPS itself with a self-signed certificate | `https://SERVER-IP:8088` (accept the browser warning; the WebUI shortcut still opens `http://`) |
+1. Open Buzz at an `https://` address. Browsers only allow microphones on secure pages:
+   - **Through an HTTPS proxy**, such as Tailscale Serve or a reverse proxy pointed at the normal web port.
+   - **On your network:** the **Secure web port**, `https://SERVER-IP:8448`. Accept the self-signed certificate warning.
+2. Click **Microphone** in the top bar and allow access. Click it again to turn it off.
+3. In Buzz's live recording, keep **pulse** (or **default**) as the microphone and press **Record**.
 
-Click **Apply**, open Buzz at the matching address, then click **Microphone** in the top bar and allow access. Your browser's microphone becomes Buzz's default input for live recording. With `https`, point any Tailscale Serve or proxy at `https+insecure://localhost:5800` instead of `http://`. Existing installations that do not show the setting can add a Variable with key `BUZZ_MICROPHONE`.
+On a plain `http://` address the button reads **Mic needs HTTPS**. Set **Browser microphone** to `off` to remove the option entirely. Existing installations get the microphone automatically after updating. To use the Secure web port, add a Port mapping for container port `5801`.
 
 ## Updates & backups
 
