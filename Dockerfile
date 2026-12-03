@@ -53,9 +53,9 @@ ENV PATH="/opt/venv/bin:${PATH}" \
     BUZZ_FORCE_CPU=false BUZZ_REDUCE_GPU_MEMORY=true \
     NVIDIA_DRIVER_CAPABILITIES=compute,utility \
     QT_X11_NO_MITSHM=1 QT_OPENGL=software PYTHONUNBUFFERED=1
-EXPOSE 5800
+EXPOSE 5800 5801
 HEALTHCHECK --interval=30s --timeout=10s --start-period=120s --retries=3 \
     CMD ["/opt/venv/bin/python", "/opt/buzz/healthcheck.py"]
-# Applies BUZZ_MICROPHONE before the base init (/init) reads its settings.
+# Applies BUZZ_MICROPHONE (default on) before the base init (/init) reads its settings.
 CMD ["/opt/buzz/start.sh"]
 # The GUI base supplies the entrypoint and runs /startapp.sh as USER_ID:GROUP_ID.

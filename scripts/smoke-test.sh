@@ -40,11 +40,12 @@ assert report["cpu_mode"] is True
 assert report["gpu"]["state"] in {"checking", "unavailable", "failed", "timeout"}
 with urlopen("http://127.0.0.1:5800/") as response:
     assert b"buzz-startup" in response.read()
-# Microphone off (default): ALSA keeps its stock default device.
-assert not Path("/etc/asound.conf").exists()
-for folder in (Path("/usr/share/alsa/alsa.conf.d"), Path("/etc/alsa/conf.d")):
-    for conf in (folder.glob("*.conf") if folder.is_dir() else ()):
-        assert not conf.exists() or "pcm.!default" not in conf.read_text(), conf
+# Microphone available by default: ALSA routes to PulseAudio and the secure web
+# port serves the same page over HTTPS while 5800 stays plain HTTP.
+import ssl
+assert "type pulse" in Path("/etc/asound.conf").read_text()
+with urlopen("https://127.0.0.1:5801/", context=ssl._create_unverified_context()) as response:
+    assert b"buzz-startup" in response.read()
 '
         docker exec --user 99:100 "$buzz_name" python /opt/buzz/check-install.py
         docker exec --user 99:100 "$buzz_name" python -c \

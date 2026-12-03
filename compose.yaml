@@ -8,6 +8,7 @@ services:
         DEPS_IMAGE: "${DEPS_IMAGE:-buzz-unraid-deps:local}"
     ports:
       - "${BIND_ADDRESS:-0.0.0.0}:${WEB_PORT:-5800}:5800"
+      - "${BIND_ADDRESS:-0.0.0.0}:${SECURE_WEB_PORT:-5801}:5801"
     environment:
       USER_ID: "${USER_ID:-99}"
       GROUP_ID: "${GROUP_ID:-100}"

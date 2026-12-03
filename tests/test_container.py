@@ -101,11 +101,11 @@ class HealthTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "503"):
                 health.main()
 
-    def test_microphone_https_mode_probes_https(self):
+    def test_microphone_setting_keeps_web_port_scheme(self):
         import os
         process = types.SimpleNamespace(read_bytes=lambda: b"python\0-m\0buzz\0")
-        cases = (({"BUZZ_MICROPHONE": "https"}, "https://"), ({"BUZZ_MICROPHONE": "proxy"}, "http://"),
-                 ({"BUZZ_MICROPHONE": "https", "SECURE_CONNECTION": "0"}, "https://"),
+        # The microphone's HTTPS listener is a separate port; the web port stays HTTP.
+        cases = (({"BUZZ_MICROPHONE": "on"}, "http://"), ({"BUZZ_MICROPHONE": "https"}, "http://"),
                  ({"SECURE_CONNECTION": "1"}, "https://"), ({}, "http://"))
         for env, scheme in cases:
             with self.subTest(env=env):
@@ -133,13 +133,15 @@ class UnraidTemplateTests(unittest.TestCase):
             self.assertEqual(mappings[target]["Mode"], "rw")
         self.assertEqual(mappings["USER_ID"]["Default"], "99")
         self.assertEqual(mappings["GROUP_ID"]["Default"], "100")
-        # The browser microphone is opt-in and shown on the main template page.
+        # The browser microphone is on by default and shown on the main template page.
         microphone = mappings["BUZZ_MICROPHONE"]
-        self.assertEqual(microphone["Default"].split("|"), ["off", "proxy", "https"])
+        self.assertEqual(microphone["Default"].split("|"), ["on", "off"])
         self.assertEqual(microphone["Display"], "always")
         microphone_value = next(entry.text for entry in root.findall("Config")
                                 if entry.attrib["Target"] == "BUZZ_MICROPHONE")
-        self.assertEqual(microphone_value, "off")
+        self.assertEqual(microphone_value, "on")
+        secure_port = mappings["5801"]
+        self.assertEqual((secure_port["Default"], secure_port["Mode"], secure_port["Type"]), ("8448", "tcp", "Port"))
 
 
 class DependencyLockTests(unittest.TestCase):
