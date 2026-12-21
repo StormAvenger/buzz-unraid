@@ -16,6 +16,10 @@ services:
       TZ: "${TZ:-America/Los_Angeles}"
       NVIDIA_DRIVER_CAPABILITIES: compute,utility
       BUZZ_REDUCE_GPU_MEMORY: "true"
+      BUZZ_MICROPHONE: "${BUZZ_MICROPHONE:-on}"
+      BUZZ_WEB_MODE: "${BUZZ_WEB_MODE:-auto}"
+      BUZZ_FORCE_CPU: "${BUZZ_FORCE_CPU:-false}"
+      WEB_AUTHENTICATION: "${WEB_AUTHENTICATION:-0}"
     volumes:
       - "${CONFIG_DIR:-./data/config}:/config"
       - "${INPUT_DIR:-./data/input}:/input:ro"

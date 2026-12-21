@@ -34,7 +34,7 @@ def dependency_key(root=ROOT):
     date.fromisoformat((root / 'requirements/cu126/os-refresh').read_text().strip())
     paths = list(INPUTS)
     for directory in ('requirements/cu126',):
-        paths.extend(str(p.relative_to(root)) for p in (root / directory).rglob('*') if p.is_file())
+        paths.extend(p.relative_to(root).as_posix() for p in (root / directory).rglob('*') if p.is_file())
     digest = hashlib.sha256()
     for name in sorted(paths):
         data = (root / name).read_bytes()
@@ -253,7 +253,7 @@ def main():
     build_parser = commands.add_parser('build')
     build_parser.add_argument('--bootstrap', action='store_true', help='Allow a local unpublished dependency build in CI/development only')
     build_parser.add_argument('--image', default='buzz-unraid:ci')
-    build_parser.add_argument('--version', default='0.1.2-dev')
+    build_parser.add_argument('--version', default='0.2.0-beta.1')
     build_parser.add_argument('--revision', default='unknown')
     build_parser.add_argument('--output', default='release-output/dependency-reference.json')
     link = commands.add_parser('link')

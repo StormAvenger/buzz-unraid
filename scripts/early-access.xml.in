@@ -1,0 +1,39 @@
+<?xml version='1.0' encoding='utf-8'?>
+<Container version="2">
+  <Name>Buzz-Transcription-EA</Name>
+  <Repository>ghcr.io/stormavenger/buzz-unraid:0.2.0-beta.1</Repository>
+  <Registry>https://github.com/StormAvenger/buzz-unraid/pkgs/container/buzz-unraid</Registry>
+  <Network>bridge</Network>
+  <Privileged>false</Privileged>
+  <Support>https://github.com/StormAvenger/buzz-unraid/issues</Support>
+  <Project>https://github.com/StormAvenger/buzz-unraid</Project>
+  <ReadMe>https://github.com/StormAvenger/buzz-unraid#readme</ReadMe>
+  <License>https://github.com/StormAvenger/buzz-unraid/blob/main/LICENSE</License>
+  <Requires>amd64 Unraid. NVIDIA by default. Intel Arc and AMD require manual render device setup. Single-user desktop; use on a trusted local network or VPN.</Requires>
+  <Overview>Early Access. Runs in a separate workspace with test storage. Choose Upload and Review uploads, then Jobs or Results. All viewers share a desktop. Use only on a trusted network.</Overview>
+  <Category>Tools:Utilities</Category>
+  <WebUI>http://[IP]:[PORT:5800]/</WebUI>
+  <TemplateURL />
+  <Icon>https://raw.githubusercontent.com/StormAvenger/buzz-unraid/main/icon.png</Icon>
+  <ExtraParams>--runtime=nvidia --shm-size=1g</ExtraParams>
+  <PostArgs />
+  <CPUset />
+  <DateInstalled />
+  <Config Name="Web port" Target="5800" Default="8089" Mode="tcp" Description="The browser port is prefilled. Change it only if another app uses it." Type="Port" Display="advanced" Required="true" Mask="false">8089</Config>
+  <Config Name="Secure web port" Target="5801" Default="8449" Mode="tcp" Description="HTTPS address for the browser microphone on your network: https://SERVER-IP:8449 (accept the self-signed certificate warning). Not needed when you use an HTTPS proxy such as Tailscale Serve." Type="Port" Display="advanced" Required="false" Mask="false">8449</Config>
+  <Config Name="Appdata" Target="/config" Default="/mnt/user/appdata/buzz-transcription-ea" Mode="rw" Description="Stores settings, history, and downloaded models in a dedicated folder. Existing installations should keep their current mapping." Type="Path" Display="advanced" Required="true" Mask="false">/mnt/user/appdata/buzz-transcription-ea</Config>
+  <Config Name="Input folder" Target="/input" Default="/mnt/user/buzz-ea/input" Mode="ro" Description="Choose the folder containing your audio or video files. In Buzz, click + and open /input. Originals stay unchanged." Type="Path" Display="always" Required="true" Mask="false">/mnt/user/buzz-ea/input</Config>
+  <Config Name="Browser uploads" Target="/uploads" Default="/mnt/user/buzz-ea/uploads" Mode="rw" Description="Stores files sent with the Upload button. The default is ready to use." Type="Path" Display="advanced" Required="true" Mask="false">/mnt/user/buzz-ea/uploads</Config>
+  <Config Name="Output folder" Target="/output" Default="/mnt/user/buzz-ea/output" Mode="rw" Description="Choose where Buzz saves transcripts and subtitles. Buzz saves them here automatically." Type="Path" Display="always" Required="true" Mask="false">/mnt/user/buzz-ea/output</Config>
+  <Config Name="Browser microphone" Target="BUZZ_MICROPHONE" Default="on|off" Mode="" Description="on: Buzz's live recording can use your browser's microphone. Click the mic control in Buzz's top bar to turn it on or off; your browser asks for permission. Browsers need an https:// address: use an HTTPS proxy such as Tailscale Serve, or the Secure web port (https://SERVER-IP:8449, self-signed certificate). off: removes the option." Type="Variable" Display="always" Required="false" Mask="false">on</Config>
+  <Config Name="Web mode" Target="BUZZ_WEB_MODE" Default="auto|dual|secure|proxy" Mode="" Description="auto follows microphone. dual adds HTTPS on 5801 even with mic off. secure uses HTTPS only on 5800, so open the web port manually with https. proxy uses your HTTPS reverse proxy." Type="Variable" Display="advanced" Required="false" Mask="false">auto</Config>
+  <Config Name="Force CPU" Target="BUZZ_FORCE_CPU" Default="false|true" Mode="" Description="CPU-only installations must also remove --runtime=nvidia from Extra Parameters." Type="Variable" Display="advanced" Required="false" Mask="false">false</Config>
+  <Config Name="Experimental Vulkan" Target="BUZZ_VULKAN" Default="off|intel|amd" Mode="" Description="For Whisper.cpp only. Remove --runtime=nvidia and map one render device in Extra Parameters. See docs/VULKAN.md." Type="Variable" Display="advanced" Required="true" Mask="false">off</Config>
+  <Config Name="Render group ID" Target="SUP_GROUP_IDS" Default="" Mode="" Description="Optional numeric render device group ID for Vulkan access." Type="Variable" Display="advanced" Required="false" Mask="false" />
+  <Config Name="NVIDIA GPU" Target="NVIDIA_VISIBLE_DEVICES" Default="all" Mode="" Description="Uses all NVIDIA GPUs by default. Change this only to select a specific GPU." Type="Variable" Display="advanced" Required="true" Mask="false">all</Config>
+  <Config Name="NVIDIA capabilities" Target="NVIDIA_DRIVER_CAPABILITIES" Default="compute,utility" Mode="" Description="GPU computation and diagnostics; desktop rendering uses software." Type="Variable" Display="advanced" Required="true" Mask="false">compute,utility</Config>
+  <Config Name="User ID" Target="USER_ID" Default="99" Mode="" Description="Unraid nobody user; match the owner of your writable folders." Type="Variable" Display="advanced" Required="true" Mask="false">99</Config>
+  <Config Name="Group ID" Target="GROUP_ID" Default="100" Mode="" Description="Unraid users group." Type="Variable" Display="advanced" Required="true" Mask="false">100</Config>
+  <Config Name="File permission mask" Target="UMASK" Default="0002" Mode="" Description="New files are writable by the users group." Type="Variable" Display="advanced" Required="true" Mask="false">0002</Config>
+  <Config Name="Reduce GPU memory" Target="BUZZ_REDUCE_GPU_MEMORY" Default="true" Mode="" Description="Enable INT8 inference; the container adapts it to Pascal GPUs." Type="Variable" Display="advanced" Required="false" Mask="false">true</Config>
+</Container>

@@ -19,8 +19,13 @@ jobs:
           python3 scripts/check-public-files.py
           python3 -m unittest discover -s tests -v
           node --test tests/test_status.mjs
+          python3 scripts/test-toolbar.py
+          for script in rootfs/opt/noVNC/app/buzz-*.js; do node --check "$script"; done
       - name: Validate Compose files
-        run: docker compose -f compose.yaml -f compose.nvidia.yaml config --quiet
+        run: |
+          docker compose config --quiet
+          docker compose -f compose.yaml -f compose.nvidia.yaml config --quiet
+          RENDER_NODE=/dev/dri/renderD128 RENDER_GID=109 BUZZ_VULKAN=intel docker compose -f compose.yaml -f compose.vulkan.yaml config --quiet
       - name: Verify private files stay outside the build context
         run: sh scripts/check-build-context.sh
       - name: Build Linux image

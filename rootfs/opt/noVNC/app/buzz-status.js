@@ -1,12 +1,14 @@
 // SPDX-License-Identifier: MIT
 // These are availability checks, not a claim about the backend of a running job.
 const gpuMessages = {
-    checking: ['Checking GPU…', 'Running a small CUDA computation. No model download is needed.'],
+    checking: ['Checking GPU…', 'Checking the selected GPU backend.'],
+    fallback: ['CPU fallback', 'Vulkan unavailable. Check the render device and group, then restart.'],
+    vulkan: ['Vulkan detected', 'Choose Whisper.cpp for files. Detection does not verify GPU use during transcription.'],
     available: ['GPU available', 'CUDA computation and Faster Whisper capability checks passed. Individual jobs still use the backend selected in Buzz.'],
     unavailable: ['GPU unavailable', 'Check the Unraid NVIDIA Driver plugin and the container’s GPU selection, then restart the container.'],
     failed: ['GPU check failed', 'The GPU could not complete its compatibility check. Check the NVIDIA driver and GPU selection.'],
     timeout: ['GPU check timed out', 'The GPU did not respond within 45 seconds. Check the NVIDIA driver, then restart the container.'],
-    cpu: ['CPU mode', 'Force CPU is enabled in Buzz. Turn it off in Buzz settings to use an available GPU.'],
+    cpu: ['CPU mode', 'Check Force CPU in Buzz. For Vulkan fallback, check the render device and SUP_GROUP_IDS, then restart.'],
     unknown: ['GPU status unavailable', 'The container status service is not responding. Retry the connection or download diagnostics.'],
 };
 
@@ -20,9 +22,9 @@ export function setupStatus(toolbar, UI) {
     const diagnostics = document.createElement('button');
     diagnostics.type = 'button';
     diagnostics.id = 'buzz-diagnostics';
-    diagnostics.textContent = 'Diagnostics';
+    diagnostics.textContent = 'Preview diagnostics';
     diagnostics.title = 'Download a technical status report. No recordings, transcripts, credentials, or private paths.';
-    toolbar.querySelector('nav').append(diagnostics);
+    toolbar.querySelector('#buzz-tools').append(diagnostics);
     const overlay = document.getElementById('buzz-startup');
     const title = document.getElementById('buzz-startup-title');
     const message = document.getElementById('buzz-startup-message');
@@ -36,18 +38,22 @@ export function setupStatus(toolbar, UI) {
     function render() {
         const fresh = latest && Date.now() - lastSuccess < 15000 && Date.now() - lastAdvance < 20000;
         const ready = fresh && latest.desktop === 'ready' && UI.connected;
-        const state = fresh ? (latest.cpu_mode ? 'cpu' : latest.gpu?.state) : 'unknown';
+        const state = fresh ? (latest.gpu?.state === 'fallback' ? 'fallback' :
+            latest.cpu_mode ? 'cpu' : latest.gpu?.state) : 'unknown';
         const [label, explanation] = gpuMessages[state] || gpuMessages.unknown;
         summary.textContent = label;
         description.textContent = explanation;
         gpu.dataset.state = state;
+        toolbar.dispatchEvent(new CustomEvent('buzz-status', {
+            detail: {data: fresh ? latest : null, ready: Boolean(ready), explanation},
+        }));
         overlay.hidden = Boolean(ready);
         if (ready) everReady = true;
         const delayed = Date.now() - started > 30000;
         retry.hidden = !delayed && !everReady;
         title.textContent = everReady ? 'Reconnecting to Buzz…' : 'Starting Buzz…';
         if (!fresh) {
-            message.textContent = 'Waiting for container status. Keep this page open; if it stays here, retry or download diagnostics from the top bar.';
+            message.textContent = 'Waiting for container status. Keep this page open; if it stays here, retry or open More for diagnostics.';
         } else if (latest.desktop === 'stopped') {
             message.textContent = 'Buzz has stopped. Its supervisor should reopen it automatically. If this repeats, download diagnostics.';
         } else if (latest.desktop === 'delayed') {
@@ -81,6 +87,13 @@ export function setupStatus(toolbar, UI) {
         // Deliberately export a schema, not raw logs or a DOM/environment dump.
         const report = buildDiagnostics(latest, UI.connected,
             Date.now() - lastSuccess < 15000 && Date.now() - lastAdvance < 20000);
+        const preview = toolbar.querySelector('#buzz-report');
+        preview.textContent = JSON.stringify(report, null, 2);
+        preview.hidden = false;
+        toolbar.querySelector('#buzz-save').hidden = false;
+    });
+    toolbar.querySelector('#buzz-save').addEventListener('click', () => {
+        const report = JSON.parse(toolbar.querySelector('#buzz-report').textContent);
         const url = URL.createObjectURL(new Blob([JSON.stringify(report, null, 2)], {type: 'application/json'}));
         const link = document.createElement('a');
         link.href = url;

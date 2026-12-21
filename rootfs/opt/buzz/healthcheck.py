@@ -9,7 +9,8 @@ from urllib.request import urlopen
 def main():
     # The web port stays plain HTTP unless SECURE_CONNECTION is set; the
     # microphone's HTTPS listener uses a separate port.
-    scheme = "https" if os.getenv("SECURE_CONNECTION", "0") == "1" else "http"
+    from web_settings import settings
+    scheme = "https" if settings(os.environ)["SECURE_CONNECTION"] == "1" else "http"
     port = os.getenv("WEB_LISTENING_PORT", "5800")
     if scheme == "https":
         # Loopback readiness probe only; the base generates a self-signed cert.

@@ -26,6 +26,18 @@ version_spec.loader.exec_module(release_version)
 
 
 class ReleaseChannelTests(unittest.TestCase):
+    def test_early_access_requires_matching_commit_and_prerelease(self):
+        tag = "v0.2.0-beta.1"
+        release = dict(tagName=tag, isDraft=False, isPrerelease=True)
+        commit = "a" * 40
+        self.assertEqual(release_version.publication(tag, release, commit, commit), ("beta",))
+        for target in ("b" * 40, "bad", ""):
+            with self.assertRaises(ValueError):
+                release_version.publication(tag, release, commit, target)
+        release["isPrerelease"] = False
+        with self.assertRaises(ValueError):
+            release_version.publication(tag, release, commit, commit)
+
     def test_cli_exports_only_validated_channels_for_the_publish_step(self):
         with tempfile.TemporaryDirectory() as directory:
             metadata = Path(directory) / "release.json"
@@ -160,6 +172,19 @@ class SourceRecordsTests(unittest.TestCase):
 
 
 class ImageScanTests(unittest.TestCase):
+    def test_release_scan_requires_both_package_types(self):
+        report = {"SchemaVersion": 2, "Results": [{"Class": "os-pkgs", "Type": "ubuntu"}]}
+        with self.assertRaisesRegex(ValueError, "coverage"):
+            image_scan.check_report(report, image=True)
+        report["Results"].append({"Class": "lang-pkgs", "Type": "python-pkg"})
+        self.assertEqual(image_scan.check_report(report, image=True), {})
+
+    def test_reject_malformed_findings(self):
+        for result in ({}, {"Vulnerabilities": {}}, {"Vulnerabilities": [{}]},
+                       {"Vulnerabilities": [{"Severity": "high"}]}):
+            with self.assertRaises(ValueError):
+                image_scan.check_report({"SchemaVersion": 2, "Results": [result]})
+
     def test_high_findings_block_even_without_a_published_fix(self):
         report = {"SchemaVersion": 2, "Results": [{"Vulnerabilities": [
             {"Severity": "HIGH", "VulnerabilityID": "CVE-example", "PkgName": "example", "InstalledVersion": "1.0"}

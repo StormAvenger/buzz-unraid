@@ -20,12 +20,13 @@ trap cleanup EXIT INT TERM
 start_healthy() {
     buzz_name="buzz-smoke-mic-$1-$$"
     mode_env=""
+    web_mode="${2:-auto}"
     if [ "$1" != default ]; then
         mode_env="BUZZ_MICROPHONE=$1"
     fi
     docker create --name "$buzz_name" --platform linux/amd64 --shm-size=1g \
         -v /config -v /uploads -v /output \
-        -e BUZZ_FORCE_CPU=true ${mode_env:+-e "$mode_env"} "$buzz_image" >/dev/null
+        -e BUZZ_FORCE_CPU=true -e BUZZ_WEB_MODE="$web_mode" ${mode_env:+-e "$mode_env"} "$buzz_image" >/dev/null
     docker start "$buzz_name" >/dev/null
     attempt=0
     while [ "$attempt" -lt 60 ]; do
@@ -109,6 +110,26 @@ assert ":5801" not in Path("/var/tmp/nginx/listen.conf").read_text()
 with socket.socket() as probe:
     assert probe.connect_ex(("127.0.0.1", 5801)) != 0
 print("PASS: BUZZ_MICROPHONE=off disables the microphone, ALSA routing and the secure port")
+PY
+cleanup
+start_healthy off dual
+in_container "$buzz_name" python - <<'PY'
+import ssl
+from urllib.request import urlopen
+from pathlib import Path
+assert not Path("/etc/asound.conf").exists()
+with urlopen("https://127.0.0.1:5801/", context=ssl._create_unverified_context(), timeout=5) as r:
+    assert b"buzz-startup" in r.read()
+PY
+cleanup
+start_healthy https
+in_container "$buzz_name" python - <<'PY'
+import ssl
+from urllib.request import urlopen
+from pathlib import Path
+assert ":5801" not in Path("/var/tmp/nginx/listen.conf").read_text()
+with urlopen("https://127.0.0.1:5800/", context=ssl._create_unverified_context(), timeout=5) as r:
+    assert b"buzz-startup" in r.read()
 PY
 cleanup
 printf '%s\n' 'PASS: browser microphone modes'
