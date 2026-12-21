@@ -11,7 +11,7 @@ import sys
 import xml.etree.ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[1]
-VERSION = "0.2.0-beta.1"
+VERSION = "0.2.0-beta.2"
 IMAGE = "buzz-unraid:" + VERSION
 
 

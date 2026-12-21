@@ -27,14 +27,18 @@ const FileManager = {addEventListener(name,cb){callbacks[name]=cb},open(path){fo
 const bootstrap = {Modal:{getOrCreateInstance(el){return {
     show(){el.hidden=false},hide(){el.hidden=true;el.dispatchEvent(new Event('hidden.bs.modal'))}
 }}}};
-const fetch = async () => ({ok:true, json:async () => ({
+const fetch = async (url, opts) => url === './buzz-files' ? {ok:true, json:async () => ({
+    rows:['test2.wav','test10.wav','private.txt'].map((name,i) => ({
+        name, key:name, size:1024, modified:1, stamp:'abc', ext:name.split('.')[1], media:i<2
+    })), roots:['uploads','input','output'], free:1073741824
+})} : ({ok:true, json:async () => ({
     schema:1, desktop:'ready', updated_at:1234, gpu:{state:'vulkan'},
     jobs:{phase:'transcribing',percent:51,queued:3,finished:1,filename:'PRIVATE'},
     storage:{config:'ok',output:'low'}, image_version:'dev', buzz_version:'1.4.5'
 })});
 """
 CHECKS = """
-setTimeout(() => {
+setTimeout(async () => {
     function check(value, message) { if (!value) throw Error(message); }
     check(byId('jobs').textContent === 'Jobs 51%', 'progress');
     check(toolbar.scrollWidth <= document.documentElement.clientWidth + 1, 'overflow');
@@ -47,6 +51,24 @@ setTimeout(() => {
     check(!byId('report').hidden && !byId('report').textContent.includes('PRIVATE'), 'privacy');
     byId('close').click();
     byId('download').click();
+    await new Promise(resolve => setTimeout(resolve, 15));
+    const lib = byId('library');
+    const control = id => lib.querySelector('[data-id="' + id + '"]');
+    check(lib.open && control('list').children.length === 3, 'file browser');
+    check(lib.scrollWidth <= lib.clientWidth + 1, 'file browser width');
+    control('all').click();
+    check(control('summary').textContent.includes('3 selected'), 'select visible');
+    control('filter').value = 'media';
+    control('filter').dispatchEvent(new Event('change'));
+    check(!control('all').checked && control('tools').hidden, 'filter deselects');
+    control('all').click();
+    check(!control('review').hidden && !control('zip').hidden, 'recording batch');
+    control('bin').click();
+    await new Promise(resolve => setTimeout(resolve, 15));
+    control('all').click();
+    check(control('trash').hidden && !control('restore').hidden, 'restore');
+    control('close').click();
+    openManager('download');
     check(folders.at(-1) === '/output' && !filter.hidden, 'output');
     const entry = document.createElement('div');
     entry.setAttribute('data-fmgr-file-name', 'sample.srt');
@@ -74,7 +96,7 @@ def main():
     parser.add_argument("browser", nargs="?", default="google-chrome")
     args = parser.parse_args()
     scripts = []
-    for name in ("buzz-workspace", "buzz-status", "buzz-toolbar"):
+    for name in ("buzz-workspace", "buzz-status", "buzz-files", "buzz-toolbar"):
         src = (APP / (name + ".js")).read_text(encoding="utf8")
         scripts.append(re.sub(r"^import .*?;|^export ", "", src, flags=re.M))
     with tempfile.TemporaryDirectory() as folder:
@@ -84,7 +106,9 @@ def main():
                         MOCK + "\n".join(scripts) + CHECKS + "</script>", encoding="utf8")
         for width in (360, 768, 1366):
             result = subprocess.run([args.browser, "--headless", "--disable-background-networking",
-                                     "--no-first-run", "--no-default-browser-check",
+                                     "--disable-breakpad", "--disable-crash-reporter", "--metrics-recording-only",
+                                     "--disable-component-update", "--disable-sync",
+                                     "--host-resolver-rules=MAP * ~NOTFOUND", "--no-first-run", "--no-default-browser-check",
                                      f"--user-data-dir={folder}/profile-{width}",
                                      f"--window-size={width},840", "--virtual-time-budget=600",
                                      "--dump-dom", page.as_uri()], timeout=35, capture_output=True)

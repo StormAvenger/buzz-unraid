@@ -15,6 +15,7 @@ with tempfile.TemporaryDirectory(prefix="buzz-install-check-") as directory:
     }.items():
         os.environ[name] = str(Path(directory) / relative)
         Path(os.environ[name]).mkdir(parents=True, exist_ok=True)
+    os.environ.pop("BUZZ_CONTAINER_READINESS", None)
     os.environ["QT_QPA_PLATFORM"] = "offscreen"
     os.environ["BUZZ_DISABLE_TELEMETRY"] = "1"
     os.environ["HF_HUB_DISABLE_TELEMETRY"] = "1"

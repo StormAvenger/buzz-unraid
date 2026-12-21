@@ -43,6 +43,28 @@ assert report["cpu_mode"] is True
 assert report["gpu"]["state"] in {"checking", "cpu"}
 with urlopen("http://127.0.0.1:5800/") as response:
     assert b"buzz-startup" in response.read()
+# Test the protected workspace through nginx using only anonymous test volumes.
+from urllib.request import Request
+from urllib.error import HTTPError
+def files(origin, **query):
+    request = Request("http://127.0.0.1:5800/buzz-files", data=json.dumps(query).encode(),
+                      headers={"Origin":origin,"Content-Type":"application/json","X-Buzz-Files":"1"})
+    with urlopen(request, timeout=10) as reply:
+        assert "no-store" in reply.headers["Cache-Control"]
+        return json.load(reply)
+origin = "http://127.0.0.1:5800"
+assert files(origin, op="mkdir", path=["uploads"], name="Samples")["done"] == 1
+rows = files(origin, op="list", path=["uploads"])["rows"]
+folder = next(row for row in rows if row["name"] == "Samples")
+assert files(origin, op="trash", path=["uploads"], items=[folder])["done"] == 1
+lost = files(origin, op="list", path=["uploads"], trash=True)["rows"]
+assert files(origin, op="restore", path=["uploads"], items=lost)["done"] == 1
+try:
+    files("https://other.test", op="list", path=["uploads"])
+except HTTPError as error:
+    assert error.code == 403
+else:
+    raise AssertionError("unexpected origin accepted")
 # Microphone available by default: ALSA routes to PulseAudio and the secure web
 # port serves the same page over HTTPS while 5800 stays plain HTTP.
 import ssl

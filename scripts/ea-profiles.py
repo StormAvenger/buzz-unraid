@@ -31,6 +31,7 @@ def bundle(version, destination):
                 archive.writestr(f"my-Buzz-EA-{hardware}{suffix}.xml", data)
         archive.write(ROOT / "docs/EA-TESTING.md", "README.md")
         archive.write(ROOT / "docs/WORKSPACE.md", "WORKSPACE.md")
+        archive.write(ROOT / "docs/FILES.md", "FILES.md")
         archive.write(ROOT / "docs/VULKAN.md", "VULKAN.md")
         archive.write(ROOT / "scripts/local-template.py", "scripts/local-template.py")
         archive.write(ROOT / "scripts/early-access.xml.in", "scripts/early-access.xml.in")

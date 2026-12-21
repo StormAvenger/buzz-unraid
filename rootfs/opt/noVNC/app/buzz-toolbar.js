@@ -5,6 +5,7 @@ import FileManager from './fileManager.js';
 import UI from './ui.js?v=UNIQUE_VERSION';
 import KeyTable from '../core/input/keysym.js';
 import { jobView, storageView, matchesResult } from './buzz-workspace.js?v=UNIQUE_VERSION';
+import { setupFiles } from './buzz-files.js?v=UNIQUE_VERSION';
 import { setupStatus } from './buzz-status.js?v=UNIQUE_VERSION';
 
 const toolbar = document.createElement('header');
@@ -14,6 +15,7 @@ toolbar.innerHTML = `
     <span class="buzz-toolbar-hint">Drop a recording here</span>
     <nav aria-label="Workspace controls">
         <button id="buzz-upload" type="button" disabled><i class="fas fa-upload" aria-hidden="true"></i>Upload</button>
+        <button id="buzz-files" type="button" disabled aria-haspopup="dialog">Files</button>
         <button id="buzz-jobs" type="button" aria-haspopup="dialog">Jobs</button>
         <button id="buzz-download" type="button" disabled>Results</button>
         <button id="buzz-mic" type="button" hidden aria-pressed="false">
@@ -41,7 +43,7 @@ toolbar.innerHTML = `
             <div class="buzz-actions">
                 <button type="button" id="buzz-import" disabled>Review uploads</button>
                 <button type="button" id="buzz-home" disabled>Return to main page</button>
-                <button type="button" id="buzz-files" disabled>Manage files</button>
+                <button type="button" id="buzz-transfer" disabled>Transfer files</button>
                 <button type="button" id="buzz-screen">Fullscreen</button>
             </div>
             <h3>Storage</h3>
@@ -49,7 +51,7 @@ toolbar.innerHTML = `
             <h3>Browser audio</h3>
             <p id="buzz-audio"></p>
             <details><summary>How to transcribe a file</summary>
-            <p>Upload or drop a recording. When the transfer finishes, choose Review uploads, select your files and confirm the model and formats in Buzz. If folder watch already picked them up, close the transfer instead. Results opens the output folder.</p></details>
+            <p>Upload or drop recordings. Open Files, select recordings, then choose Transcribe to review settings in Buzz. If folder watch already picked them up, close the transfer instead. Results opens the output folder.</p></details>
             <h3>Support</h3>
             <p id="buzz-version"></p>
             <p>Anyone connected shares this desktop. Keep it on a trusted network. Diagnostics exclude names, media and task counts.</p>
@@ -194,7 +196,7 @@ for (const eventName of ['dragover', 'drop']) {
     window.addEventListener(eventName, event => {
         if (!event.dataTransfer?.types.includes('Files')) return;
         event.preventDefault();
-        if (eventName === 'drop' && !uploadButton.disabled && !panel.open &&
+        if (eventName === 'drop' && !uploadButton.disabled && !panel.open && !byId('library')?.open &&
             !document.querySelector('.modal.show') && event.dataTransfer.files.length) {
             openManager('upload', Array.from(event.dataTransfer.files));
         }
@@ -202,7 +204,7 @@ for (const eventName of ['dragover', 'drop']) {
 }
 const updateReady = () => {
     const ready = !sidebarButton.classList.contains('noVNC_hidden');
-    uploadButton.disabled = downloadButton.disabled = filesButton.disabled = !ready;
+    uploadButton.disabled = downloadButton.disabled = filesButton.disabled = byId('transfer').disabled = !ready;
     status.textContent = ready ? 'File tools ready' : 'File tools unavailable';
 };
 new MutationObserver(updateReady).observe(sidebarButton, {attributes: true, attributeFilter: ['class']});
@@ -289,9 +291,8 @@ const MODES = {
     },
     // Full base file manager: folders, rename and delete within the allowed paths.
     manage: {
-        title: 'Manage files',
-        help: 'Make folders, rename or delete files in /output and /uploads. '
-            + 'Deleting is permanent. /input is read-only.',
+        title: 'Transfer files',
+        help: 'Use Files for organization and recoverable deletion. Input is read-only.',
         folder: '/output',
         empty: 'This folder is empty.',
     },
@@ -322,8 +323,10 @@ uploadButton.addEventListener('click', () => {
 picker.addEventListener('change', () => {
     if (picker.files.length) openManager('upload', picker.files);
 });
-downloadButton.addEventListener('click', () => openManager('download'));
-filesButton.addEventListener('click', () => openManager('manage'));
+const openFiles = setupFiles(toolbar, () => openManager('manage'));
+downloadButton.addEventListener('click', () => openFiles('output'));
+filesButton.addEventListener('click', () => openFiles('uploads'));
+byId('transfer').onclick = () => { panel.close(); openManager('manage'); };
 
 // Wait for the server to confirm /uploads before starting any selected files.
 FileManager.addEventListener('directory', path => {
@@ -352,7 +355,7 @@ FileManager.addEventListener('directory', path => {
     // its mapping and deleting one would empty the whole share, so offer neither.
     for (const button of list.querySelectorAll(
         '[data-fmgr-file-action="rename"], [data-fmgr-file-action="delete"]')) {
-        button.hidden = path === '/';
+        button.hidden = true;
     }
     for (const button of list.querySelectorAll('[data-fmgr-file-action="download"]')) {
         const name = button.closest('.fmgr-file-list-entry').getAttribute('data-fmgr-file-name');
