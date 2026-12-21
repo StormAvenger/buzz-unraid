@@ -10,10 +10,23 @@ PATCHES = (
 # Serve) or Buzz's own secure web port, so Buzz-managed setups skip this check.
 if is-bool-val-false "${SECURE_CONNECTION:-0}" && [ "${BUZZ_MICROPHONE_MANAGED:-0}" != 1 ]; then"""),
     ("service-worker.js", "    // File-manager downloads are large, one-off GETs; do not cache them.", """    // Status is live data, not an offline shell asset.
-    if (url.pathname.endsWith('/buzz-status.json')) return false;
+    if (url.pathname.endsWith('/buzz-status.json') || url.pathname.endsWith('/buzz-files')) return false;
 
     // File-manager downloads are large, one-off GETs; do not cache them."""),
     ("../base/etc/nginx/default_site.conf", "\troot /opt/noVNC;", """\troot /opt/noVNC;
+    # Inherit the server's auth_request. No external port or arbitrary URI forwarding.
+    location = /buzz-files {
+        if ($request_method != POST) { return 405; }
+        access_log off;
+        client_max_body_size 128k;
+        client_body_buffer_size 128k;
+        proxy_set_header Host $http_host;
+        proxy_set_header Cookie "";
+        proxy_set_header Authorization "";
+        proxy_buffering off;
+        proxy_read_timeout 180s;
+        proxy_pass http://unix:/dev/shm/buzz-status/files.sock:/buzz-files;
+    }
     # Same authentication as the desktop. Only this allowlisted snapshot is public.
     location = /buzz-status.json {
         alias /dev/shm/buzz-status/public.json;
@@ -24,7 +37,7 @@ if is-bool-val-false "${SECURE_CONNECTION:-0}" && [ "${BUZZ_MICROPHONE_MANAGED:-
     ("index.html", "<body>", """<body>
     <section id="buzz-startup" role="status" aria-live="polite">
         <div class="buzz-startup-card">
-            <h1 id="buzz-startup-title">Starting Buzzâ€¦</h1>
+            <h1 id="buzz-startup-title">Starting Buzz…</h1>
             <p id="buzz-startup-message">Preparing your transcription workspace. First startup can take a little longer.</p>
             <button id="buzz-retry" type="button" hidden>Retry connection</button>
             <p>You can leave this page open while Buzz starts.</p>
@@ -48,6 +61,8 @@ if is-bool-val-false "${SECURE_CONNECTION:-0}" && [ "${BUZZ_MICROPHONE_MANAGED:-
     }
 
     function terminateUpload"""),
+    ("app/fileManager.js", "        fileList.innerHTML = files.map(file => {",
+     "        fileList.innerHTML = files.filter(file => file.name !== '.buzz-trash' && !file.name.startsWith('.buzz-copy-')).map(file => {"),
     ("app/fileManager.js", "    function openFileManager() {", "    function openFileManager(initialPath = '/') {"),
     ("app/fileManager.js", "            currentPath = '/';", "            currentPath = initialPath;"),
     ("app/fileManager.js", "                        renderFileList(data.req.path, data.files);", """                        renderFileList(data.req.path, data.files);

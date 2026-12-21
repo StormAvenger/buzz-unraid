@@ -67,3 +67,33 @@ test('elapsed time and warnings are distinct from progress and job failures', ()
     assert.equal(current.percent, 20);
     assert.equal(jobView({phase:'idle',elapsed:125}).phase, 'Idle');
 });
+
+import { fileRows, fileSize, fileSelection, renamedFiles } from '../rootfs/opt/noVNC/app/buzz-files.js';
+
+const recordings = ['clip10.wav', 'clip2.wav', 'Clip1.TXT', 'Inbox'].map((name,i) => ({
+    name, key:i, size:100-i, modified:10+i, folder:i===3, media:i<2,
+    ext: i===3 ? '' : name.split('.')[1].toLowerCase()
+}));
+
+test('folders first, natural sort, search and media filter', () => {
+    assert.deepEqual(fileRows(recordings, '', '', 'name').map(x => x.key), [3,2,1,0]);
+    assert.deepEqual(fileRows(recordings, ' CLIP ', 'media', 'size').map(x => x.key), [0,1]);
+    assert.deepEqual(fileRows(recordings, '', 'txt', 'recent').map(x => x.key), [2]);
+    assert.deepEqual(fileRows(recordings, '', 'folder', 'type').map(x => x.key), [3]);
+    assert.equal(fileSize(0), '0 B');
+    assert.equal(fileSize(3 * 1024 ** 2), '3.0 MiB');
+});
+
+test('range select in both directions and deselect while preserving unrelated rows', () => {
+    const keys = new Set([3]);
+    const selected = fileSelection(recordings, keys, 2, 0, true, true);
+    assert.deepEqual([...selected], [3,0,1,2]);
+    assert.deepEqual([...fileSelection(recordings, selected, 1, 2, true, false)], [3,0]);
+    assert.deepEqual([...keys], [3]);
+    assert.deepEqual([...fileSelection(recordings, keys, 44, 0, true, true)], [3,0]);
+});
+
+test('batch rename keeps extensions and respects displayed order', () => {
+    assert.deepEqual(renamedFiles(recordings.slice(1), 'Week 3'), ['Week 3-001.wav', 'Week 3-002.TXT', 'Week 3-003']);
+    assert.deepEqual(renamedFiles(recordings.slice(0,1), 'final.wav'), ['final.wav']);
+});

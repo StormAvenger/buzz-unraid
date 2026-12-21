@@ -7,12 +7,12 @@ Use a disposable install on a trusted network. Keep the prior tag and a matching
 The public template stays on stable. Local templates are generated separately from scripts/early-access.xml.in. The normal template preserves the NVIDIA runtime. For an independent local template run the matching command from a complete candidate checkout. Set --image to the exact locally built tag. The generator leaves the public template URL blank. Check name, paths, ports and image before applying.
 
 ```sh
-python3 scripts/local-template.py --image buzz-unraid:0.2.0-beta.1 --hardware nvidia > nvidia.xml
-python3 scripts/local-template.py --image buzz-unraid:0.2.0-beta.1 --hardware cpu > cpu.xml
+python3 scripts/local-template.py --image buzz-unraid:0.2.0-beta.2 --hardware nvidia > nvidia.xml
+python3 scripts/local-template.py --image buzz-unraid:0.2.0-beta.2 --hardware cpu > cpu.xml
 node=/dev/dri/renderD128
 group=$(stat -c %g "$node")
-python3 scripts/local-template.py --image buzz-unraid:0.2.0-beta.1 --hardware intel --node "$node" --group "$group" > intel.xml
-python3 scripts/local-template.py --image buzz-unraid:0.2.0-beta.1 --hardware amd --node "$node" --group "$group" > amd.xml
+python3 scripts/local-template.py --image buzz-unraid:0.2.0-beta.2 --hardware intel --node "$node" --group "$group" > intel.xml
+python3 scripts/local-template.py --image buzz-unraid:0.2.0-beta.2 --hardware amd --node "$node" --group "$group" > amd.xml
 ```
 
 Choose the actual host render node first. Use only the matching template. Map a single node without privileged mode. Add --secure for HTTPS on the main port with an HTTPS WebUI link. The generator changes the runtime arguments before Docker starts. Switching an environment variable inside an existing container cannot remove an NVIDIA runtime requirement. Users of the normal template must remove --runtime=nvidia manually for CPU or Mesa.

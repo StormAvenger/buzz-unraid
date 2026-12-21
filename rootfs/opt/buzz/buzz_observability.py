@@ -22,6 +22,8 @@ def write_json(path, value):
 def install_readiness(application, window):
     """Only the live Qt event loop can mark a displayed Buzz window ready."""
     from PyQt6.QtCore import QTimer
+    from buzz_file_service import install
+    install(application, window, STATE)
     timer = QTimer(application)
     displayed = False
 

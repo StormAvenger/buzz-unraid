@@ -1,6 +1,6 @@
 # Buzz Transcription for Unraid
 
-**Early Access candidate 0.2.0-beta.1.** These instructions cover development features. The public template still installs stable. [Test separately](docs/EA-TESTING.md) only after confirming the build is available.
+**Early Access candidate 0.2.0-beta.2.** [Files and batch transcription guide](docs/FILES.md). These instructions cover development features. The public template still installs stable. [Test separately](docs/EA-TESTING.md) only after confirming the build is available.
 
 The real [Buzz](https://github.com/chidiwilliams/buzz) desktop in your browser, with NVIDIA transcription and persistent storage; an unofficial container maintained by StormAvenger.
 
