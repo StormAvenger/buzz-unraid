@@ -53,6 +53,12 @@ def files(origin, **query):
         assert "no-store" in reply.headers["Cache-Control"]
         return json.load(reply)
 origin = "http://127.0.0.1:5800"
+try:
+    urlopen(origin + "/buzz-files", timeout=5)
+except HTTPError as error:
+    assert error.code == 405
+else:
+    raise AssertionError("workspace accepted GET")
 assert files(origin, op="mkdir", path=["uploads"], name="Samples")["done"] == 1
 rows = files(origin, op="list", path=["uploads"])["rows"]
 folder = next(row for row in rows if row["name"] == "Samples")

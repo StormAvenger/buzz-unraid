@@ -16,7 +16,7 @@ if is-bool-val-false "${SECURE_CONNECTION:-0}" && [ "${BUZZ_MICROPHONE_MANAGED:-
     ("../base/etc/nginx/default_site.conf", "\troot /opt/noVNC;", """\troot /opt/noVNC;
     # Inherit the server's auth_request. No external port or arbitrary URI forwarding.
     location = /buzz-files {
-        limit_except POST { deny all; }
+        if ($request_method != POST) { return 405; }
         access_log off;
         client_max_body_size 128k;
         client_body_buffer_size 128k;
