@@ -22,6 +22,8 @@ def load(name, relative):
 
 
 compat = load("compat", "scripts/patch-buzz.py")
+import sys
+sys.modules["web_settings"] = load("web_settings", "rootfs/opt/buzz/web_settings.py")
 health = load("health", "rootfs/opt/buzz/healthcheck.py")
 
 
@@ -101,11 +103,12 @@ class HealthTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "503"):
                 health.main()
 
-    def test_microphone_setting_keeps_web_port_scheme(self):
+    def test_web_modes_choose_correct_health_scheme(self):
         import os
         process = types.SimpleNamespace(read_bytes=lambda: b"python\0-m\0buzz\0")
         # The microphone's HTTPS listener is a separate port; the web port stays HTTP.
-        cases = (({"BUZZ_MICROPHONE": "on"}, "http://"), ({"BUZZ_MICROPHONE": "https"}, "http://"),
+        cases = (({"BUZZ_MICROPHONE": "on"}, "http://"), ({"BUZZ_MICROPHONE": "https"}, "https://"),
+                 ({"WEB_AUTHENTICATION": "1"}, "https://"),
                  ({"SECURE_CONNECTION": "1"}, "https://"), ({}, "http://"))
         for env, scheme in cases:
             with self.subTest(env=env):
@@ -124,7 +127,7 @@ class HealthTests(unittest.TestCase):
 
 class UnraidTemplateTests(unittest.TestCase):
     def test_safe_storage_and_web_shortcut(self):
-        root = ET.parse(ROOT / "templates/buzz.xml").getroot()
+        root = ET.parse(ROOT / "scripts/early-access.xml.in").getroot()
         self.assertEqual(root.findtext("WebUI"), "http://[IP]:[PORT:5800]/")
         self.assertEqual(root.findtext("Privileged"), "false")
         mappings = {entry.attrib["Target"]: entry.attrib for entry in root.findall("Config")}
@@ -141,7 +144,7 @@ class UnraidTemplateTests(unittest.TestCase):
                                 if entry.attrib["Target"] == "BUZZ_MICROPHONE")
         self.assertEqual(microphone_value, "on")
         secure_port = mappings["5801"]
-        self.assertEqual((secure_port["Default"], secure_port["Mode"], secure_port["Type"]), ("8448", "tcp", "Port"))
+        self.assertEqual((secure_port["Default"], secure_port["Mode"], secure_port["Type"]), ("8449", "tcp", "Port"))
 
 
 class DependencyLockTests(unittest.TestCase):

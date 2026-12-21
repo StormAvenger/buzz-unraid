@@ -49,6 +49,9 @@ jobs:
           python3 scripts/check-public-files.py
           python3 -m unittest discover -s tests -v
           node --test tests/test_status.mjs
+          python3 scripts/test-toolbar.py
+          docker compose config --quiet
+          RENDER_NODE=/dev/dri/renderD128 RENDER_GID=109 BUZZ_VULKAN=amd docker compose -f compose.yaml -f compose.vulkan.yaml config --quiet
           docker compose -f compose.yaml -f compose.nvidia.yaml config --quiet
           sh scripts/check-build-context.sh
       - name: Build dependencies and app; verify browser and layer reuse

@@ -24,7 +24,7 @@ if is-bool-val-false "${SECURE_CONNECTION:-0}" && [ "${BUZZ_MICROPHONE_MANAGED:-
     ("index.html", "<body>", """<body>
     <section id="buzz-startup" role="status" aria-live="polite">
         <div class="buzz-startup-card">
-            <h1 id="buzz-startup-title">Starting Buzz…</h1>
+            <h1 id="buzz-startup-title">Starting Buzzâ€¦</h1>
             <p id="buzz-startup-message">Preparing your transcription workspace. First startup can take a little longer.</p>
             <button id="buzz-retry" type="button" hidden>Retry connection</button>
             <p>You can leave this page open while Buzz starts.</p>
@@ -34,7 +34,20 @@ if is-bool-val-false "${SECURE_CONNECTION:-0}" && [ "${BUZZ_MICROPHONE_MANAGED:-
     <link rel="stylesheet" href="app/buzz-toolbar.css?v=UNIQUE_VERSION">
     <script type="module" src="app/buzz-toolbar.js?v=UNIQUE_VERSION"></script>
 </head>"""),
-    ("app/fileManager.js", "        'disabled': [],", "        'disabled': [],\n        'directory': [],"),
+    ("app/fileManager.js", "        'disabled': [],", "        'disabled': [],\n        'directory': [],\n        'uploaded': [],"),
+    ("app/fileManager.js", """                terminateUpload(false);
+            }
+        }
+    }
+
+    function terminateUpload""", """                const folder = activeUpload.destDir;
+                terminateUpload(false);
+                moduleEventCallbacks['uploaded'].forEach(func => func(folder));
+            }
+        }
+    }
+
+    function terminateUpload"""),
     ("app/fileManager.js", "    function openFileManager() {", "    function openFileManager(initialPath = '/') {"),
     ("app/fileManager.js", "            currentPath = '/';", "            currentPath = initialPath;"),
     ("app/fileManager.js", "                        renderFileList(data.req.path, data.files);", """                        renderFileList(data.req.path, data.files);
@@ -47,7 +60,7 @@ if is-bool-val-false "${SECURE_CONNECTION:-0}" && [ "${BUZZ_MICROPHONE_MANAGED:-
 
         upload: function(files) {
             if (!webSocketConnected || !fileManagerOpened || !files.length) return false;
-            if (activeUpload) return false;
+            if (activeUpload || currentPath !== '/uploads') return false;
             uploadFiles(files);
             return true;
         },"""),
