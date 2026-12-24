@@ -25,6 +25,7 @@ with tempfile.TemporaryDirectory(prefix="buzz-install-check-") as directory:
     import torch
     import torchaudio
     import torchcodec
+    import transformers
     from torchcodec.decoders import AudioDecoder
     import ctranslate2
     import faster_whisper
@@ -57,6 +58,7 @@ with tempfile.TemporaryDirectory(prefix="buzz-install-check-") as directory:
     assert torch.__version__ == "2.10.0+cu126"
     assert torchaudio.__version__ == "2.10.0+cu126"
     assert torchcodec.__version__ == "0.10.0"
+    assert transformers.__version__ == "5.25.0"
     # get_arch_list() returns [] without a GPU; read the packaged build flags.
     architectures = torch._C._cuda_getArchFlags().split()
     print("Packaged PyTorch CUDA architectures:", architectures, flush=True)
