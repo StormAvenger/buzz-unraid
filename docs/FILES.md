@@ -17,7 +17,7 @@ Use a separate test instance with disposable media. Anyone who can operate the s
 - Delete or Move to trash asks for confirmation. Trash lives under .buzz-trash in the original folder. Restore from that same folder. Trash uses storage until you remove items permanently. Hidden folders need to be included in backups. No automatic retention policy is active.
 - Delete forever only removes individual trashed files and empty directories. Restore a nonempty directory first to manage its contents. Conflicts are skipped. Check the completion count and refresh before retrying a partial operation.
 - The workspace restricts renames, moves and removal while the native job counter is busy. Do not reorganize media while uploads, a settings review, watched imports or external writers are active. Moving a recording may invalidate links in earlier desktop history.
-- Up to 200 items per action, 10,000 entries per folder. Hidden names, links and special files are excluded. A filesystem without no-replace rename support may refuse changes. Existing destinations are never deliberately replaced.
+- Up to 200 items per action, 10,000 entries per folder. Hidden names, links and special files are excluded. If a share rejects no-replace rename, Buzz can move ordinary files by creating a hard link, verifying both names refer to the same file and removing the old name. An interruption may leave both names. Check the original folder and Trash before retrying. For folders or shares without hard links, use the host file manager when safe rename is unavailable. Existing destinations are never deliberately replaced.
 
 ## Deployment checks
 

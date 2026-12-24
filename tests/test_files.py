@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: MIT
+import errno
 import io
 import json
 import os
@@ -109,6 +110,53 @@ class FileTests(unittest.TestCase):
         self.assertEqual(self.call("purge", self.rows(trash=True))["done"], 0)
         self.call("restore", self.rows(trash=True))
         self.assertTrue((self.here / "Batch" / "original").exists())
+
+    @unittest.skipUnless(sys.platform == "linux", "Linux renameat2 fallback")
+    @patch("buzz_files.rename_exclusive", side_effect=OSError(errno.EINVAL, "unsupported"))
+    def test_share_trash_restore_batch_and_conflict(self, rename):
+        for i in range(20):
+            (self.here / f"test-{i}.wav").write_bytes(bytes([i]))
+        originals = {p.name: p.read_bytes() for p in self.here.iterdir()}
+        self.assertEqual(self.call("trash", self.rows()), dict(done=22, errors=[]))
+        self.assertEqual(self.rows(), [])
+        existing = self.here / "lecture 2.wav"
+        existing.write_bytes(b"new")
+        result = self.call("restore", self.rows(trash=True))
+        self.assertEqual(result["done"], 21)
+        self.assertEqual(result["errors"][0]["message"], "Name already in use.")
+        self.assertEqual(existing.read_bytes(), b"new")
+        existing.unlink()
+        self.assertEqual(self.call("restore", self.rows(trash=True))["done"], 1)
+        self.assertEqual({p.name: p.read_bytes() for p in self.here.iterdir() if p.is_file()}, originals)
+
+    def test_no_unsafe_trash_retry(self):
+        items = self.rows()
+        for code in (errno.EACCES, errno.EROFS, errno.EXDEV, errno.ENOSPC):
+            with patch("buzz_files.rename_exclusive", side_effect=OSError(code, "private")), \
+                    patch("buzz_files.os.link") as link:
+                result = self.call("trash", items)
+                self.assertEqual(result["done"], 0)
+                self.assertNotIn("private", str(result))
+                link.assert_not_called()
+        self.assertEqual(self.rows(), items)
+
+    @patch("buzz_files.rename_exclusive", side_effect=OSError(errno.EOPNOTSUPP, "unsupported"))
+    def test_trash_missing_links_and_failed_unlink(self, rename):
+        item = self.rows()[:1]
+        with patch("buzz_files.os.link", side_effect=OSError(errno.EPERM, "denied")):
+            result = self.call("trash", item)
+            self.assertIn("hard links", result["errors"][0]["message"])
+        self.assertEqual(self.rows(trash=True), [])
+
+    @unittest.skipUnless(sys.platform == "linux", "Linux renameat2 fallback")
+    @patch("buzz_files.rename_exclusive", side_effect=OSError(errno.ENOSYS, "unsupported"))
+    def test_trash_failed_unlink_preserves_both_names(self, rename):
+        item = self.rows()[:1]
+        with patch.object(Path, "unlink", side_effect=PermissionError()):
+            result = self.call("trash", item)
+            self.assertIn("both locations", result["errors"][0]["message"])
+        self.assertEqual(len(self.rows(trash=True)), 1)
+        self.assertEqual((self.here / item[0]["name"]).read_text(), "Notes")
 
     def test_restore_conflict_stays_recoverable(self):
         self.call("trash", self.rows())

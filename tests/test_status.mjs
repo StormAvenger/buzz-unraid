@@ -68,7 +68,7 @@ test('elapsed time and warnings are distinct from progress and job failures', ()
     assert.equal(jobView({phase:'idle',elapsed:125}).phase, 'Idle');
 });
 
-import { fileRows, fileSize, fileSelection, renamedFiles } from '../rootfs/opt/noVNC/app/buzz-files.js';
+import { batchMessage, fileRows, fileSize, fileSelection, renamedFiles } from '../rootfs/opt/noVNC/app/buzz-files.js';
 
 const recordings = ['clip10.wav', 'clip2.wav', 'Clip1.TXT', 'Inbox'].map((name,i) => ({
     name, key:i, size:100-i, modified:10+i, folder:i===3, media:i<2,
@@ -96,4 +96,12 @@ test('range select in both directions and deselect while preserving unrelated ro
 test('batch rename keeps extensions and respects displayed order', () => {
     assert.deepEqual(renamedFiles(recordings.slice(1), 'Week 3'), ['Week 3-001.wav', 'Week 3-002.TXT', 'Week 3-003']);
     assert.deepEqual(renamedFiles(recordings.slice(0,1), 'final.wav'), ['final.wav']);
+});
+
+test('repeated storage errors appear once and mixed errors identify files', () => {
+    const items = Array.from({length: 22}, (_, i) => ({name: 'test-' + i}));
+    const errors = items.map((_, index) => ({index, message: 'Read-only.'}));
+    assert.equal(batchMessage({done: 0, errors}, items), '0 completed, 22 skipped. Read-only.');
+    errors[1].message = 'Missing.';
+    assert.match(batchMessage({done: 0, errors}, items), /test-1 .* Missing/);
 });
