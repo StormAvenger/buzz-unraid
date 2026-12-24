@@ -1,5 +1,14 @@
 // SPDX-License-Identifier: MIT
 // Folder-relative, short-lived selections. No paths go into diagnostics or storage.
+export function batchMessage({done, errors}, items) {
+    if (!errors.length) return done + ' completed.';
+    const summary = done + ' completed, ' + errors.length + ' skipped. ';
+    if (errors.length > 1 && errors.every(e => e.message === errors[0].message))
+        return summary + errors[0].message;
+    return summary + errors.slice(0, 3).map(e =>
+        items[e.index].name + ' \u00b7 ' + e.message).join(' / ');
+}
+
 export function fileRows(rows, query, filter, order) {
     const text = query.trim().toLowerCase();
     const compare = new Intl.Collator(undefined, {numeric: true, sensitivity: 'base'});
@@ -262,10 +271,7 @@ export function setupFiles(toolbar, transfer) {
     async function change(action, source, items, extra) {
         const result = await api({op: action, path: source, items: refs(items), ...extra});
         clipboard = null;
-        const errors = result.errors;
-        const note = result.done + ' completed' + (errors.length ?
-            ', ' + errors.length + ' skipped. ' + errors.slice(0, 3).map(error =>
-                items[error.index].name + ' · ' + error.message).join(' / ') : '.');
+        const note = batchMessage(result, items);
         await load(path, trash, note, false);
     }
 

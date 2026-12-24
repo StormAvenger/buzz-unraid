@@ -2,6 +2,7 @@
 """Scoped file operations for the single-user Buzz workspace."""
 from contextlib import contextmanager
 import ctypes
+import errno
 import hashlib
 from itertools import islice
 import os
@@ -66,7 +67,7 @@ def directory(start, parts=()):
         os.close(fd)
 
 
-def move_new(source, target):
+def rename_exclusive(source, target):
     if os.name == "nt":
         os.rename(source, target)
         return
@@ -75,6 +76,36 @@ def move_new(source, target):
     if rename(-100, os.fsencode(source), -100, os.fsencode(target), 1):
         code = ctypes.get_errno()
         raise OSError(code, os.strerror(code))
+
+
+UNSUPPORTED = {errno.EINVAL, errno.ENOSYS, errno.EOPNOTSUPP, errno.ENOTSUP}
+
+
+def move_new(source, target):
+    try:
+        return rename_exclusive(source, target)
+    except OSError as error:
+        if error.errno not in UNSUPPORTED:
+            raise
+    # Some FUSE shares reject RENAME_NOREPLACE. link creates a new name
+    # exclusively, without copying data or ever replacing an existing file.
+    before = source.lstat()
+    if not stat.S_ISREG(before.st_mode):
+        raise Invalid("This share cannot safely move folders. Use the host file manager.")
+    try:
+        os.link(source, target, follow_symlinks=False)
+    except OSError as error:
+        if error.errno in UNSUPPORTED or error.errno == errno.EPERM:
+            raise Invalid("Share rejected safe rename and hard links. Use the host file manager.") from error
+        raise
+    # A failed second step may leave both names. Never remove the destination
+    # on error, since another writer may have replaced it in the meantime.
+    try:
+        if not (os.path.samestat(before, target.lstat()) and os.path.samestat(before, source.lstat())):
+            raise Invalid("File identity changed. Check both locations before retrying.")
+        source.unlink()
+    except OSError as error:
+        raise Invalid("Linked but could not finish moving. Check both locations before retrying.") from error
 
 
 def describe(path, key=None):
@@ -125,6 +156,18 @@ def failure(error):
         return "Item disappeared. Refresh this folder."
     if isinstance(error, PermissionError):
         return "Check share permissions."
+    if isinstance(error, OSError):
+        reason = {
+            errno.EROFS: "Share is read-only. Check the container mount.",
+            errno.ENOSPC: "No space or free file entries on the destination disk.",
+            errno.EXDEV: "Cannot move across filesystems. Use the host file manager.",
+            errno.ENOTEMPTY: "Folder is not empty.",
+            errno.EIO: "Storage I/O error. Check the host logs.",
+        }.get(error.errno)
+        if reason:
+            return reason
+        if error.errno in errno.errorcode:
+            return f"Storage rejected the operation ({errno.errorcode[error.errno]}). Check the share."
     return "Operation unavailable. Check storage, permissions and filesystem support."
 
 
@@ -257,7 +300,11 @@ class Workspace:
                     with directory(bin_dir / key) as slot:
                         move_new(path, slot / item["name"])
                 except Exception:
-                    (bin_dir / key).rmdir()
+                    # Only clean up an empty slot. Preserve the original failure.
+                    try:
+                        (bin_dir / key).rmdir()
+                    except OSError:
+                        pass
                     raise
         elif op == "purge":
             # Never recursively erase a tree. Nonempty folders must be restored first.
