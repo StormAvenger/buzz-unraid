@@ -7,7 +7,7 @@ import zipfile
 ROOT = Path(__file__).resolve().parents[1]
 FILES = (
     "Dockerfile", "Dockerfile.deps", "README.md", "THIRD_PARTY_NOTICES.md", "compose.yaml",
-    "compose.nvidia.yaml", ".env.example", ".dockerignore", ".gitignore",
+    "compose.nvidia.yaml", "compose.vulkan.yaml", ".env.example", ".dockerignore", ".gitignore",
     ".github/workflows/container.yml", ".github/workflows/dependencies.yml", ".github/workflows/publish-image.yml",
     "LICENSE", "SECURITY.md", "icon.svg", "icon.png", "DESIGN.md", "ca_profile.xml",
     "AGENTS.md", ".github/PULL_REQUEST_TEMPLATE.md",

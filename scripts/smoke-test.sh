@@ -35,16 +35,48 @@ with urlopen("http://127.0.0.1:5800/buzz-status.json") as response:
     assert "no-store" in response.headers["Cache-Control"]
     report = json.load(response)
 assert report["schema"] == 1 and report["desktop"] == "ready"
-assert set(report) == {"schema", "image_version", "buzz_version", "desktop", "gpu", "cpu_mode", "uptime_seconds", "updated_at", "events"}
+assert set(report) == {"schema", "image_version", "buzz_version", "desktop", "gpu", "cpu_mode", "uptime_seconds", "updated_at", "events", "jobs", "storage"}
+assert report["jobs"]["phase"] == "idle"
+assert set(report["jobs"]) == {"phase", "percent", "elapsed", "export_warnings", "queued", "failed", "skipped", "finished", "cancelled"}
+assert set(report["storage"]) <= {"config", "input", "output", "uploads"}
 assert report["cpu_mode"] is True
-assert report["gpu"]["state"] in {"checking", "unavailable", "failed", "timeout"}
+assert report["gpu"]["state"] in {"checking", "cpu"}
 with urlopen("http://127.0.0.1:5800/") as response:
     assert b"buzz-startup" in response.read()
-# Microphone off (default): ALSA keeps its stock default device.
-assert not Path("/etc/asound.conf").exists()
-for folder in (Path("/usr/share/alsa/alsa.conf.d"), Path("/etc/alsa/conf.d")):
-    for conf in (folder.glob("*.conf") if folder.is_dir() else ()):
-        assert not conf.exists() or "pcm.!default" not in conf.read_text(), conf
+# Test the protected workspace through nginx using only anonymous test volumes.
+from urllib.request import Request
+from urllib.error import HTTPError
+def files(origin, **query):
+    request = Request("http://127.0.0.1:5800/buzz-files", data=json.dumps(query).encode(),
+                      headers={"Origin":origin,"Content-Type":"application/json","X-Buzz-Files":"1"})
+    with urlopen(request, timeout=10) as reply:
+        assert "no-store" in reply.headers["Cache-Control"]
+        return json.load(reply)
+origin = "http://127.0.0.1:5800"
+try:
+    urlopen(origin + "/buzz-files", timeout=5)
+except HTTPError as error:
+    assert error.code == 405
+else:
+    raise AssertionError("workspace accepted GET")
+assert files(origin, op="mkdir", path=["uploads"], name="Samples")["done"] == 1
+rows = files(origin, op="list", path=["uploads"])["rows"]
+folder = next(row for row in rows if row["name"] == "Samples")
+assert files(origin, op="trash", path=["uploads"], items=[folder])["done"] == 1
+lost = files(origin, op="list", path=["uploads"], trash=True)["rows"]
+assert files(origin, op="restore", path=["uploads"], items=lost)["done"] == 1
+try:
+    files("https://other.test", op="list", path=["uploads"])
+except HTTPError as error:
+    assert error.code == 403
+else:
+    raise AssertionError("unexpected origin accepted")
+# Microphone available by default: ALSA routes to PulseAudio and the secure web
+# port serves the same page over HTTPS while 5800 stays plain HTTP.
+import ssl
+assert "type pulse" in Path("/etc/asound.conf").read_text()
+with urlopen("https://127.0.0.1:5801/", context=ssl._create_unverified_context()) as response:
+    assert b"buzz-startup" in response.read()
 '
         docker exec --user 99:100 "$buzz_name" python /opt/buzz/check-install.py
         docker exec --user 99:100 "$buzz_name" python -c \

@@ -21,7 +21,8 @@ def seed(settings):
     defaults = {
         import_folder: "/uploads",
         "file_transcriber/model": TranscriptionModel(
-            model_type=ModelType.FASTER_WHISPER,
+            model_type=(ModelType.WHISPER_CPP if os.getenv("BUZZ_VULKAN") in ("intel", "amd")
+                        else ModelType.FASTER_WHISPER),
             whisper_model_size=WhisperModelSize.SMALL,
         ),
         "file_transcriber/output_formats": ["txt", "srt", "vtt"],

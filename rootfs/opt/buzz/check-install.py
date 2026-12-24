@@ -15,6 +15,7 @@ with tempfile.TemporaryDirectory(prefix="buzz-install-check-") as directory:
     }.items():
         os.environ[name] = str(Path(directory) / relative)
         Path(os.environ[name]).mkdir(parents=True, exist_ok=True)
+    os.environ.pop("BUZZ_CONTAINER_READINESS", None)
     os.environ["QT_QPA_PLATFORM"] = "offscreen"
     os.environ["BUZZ_DISABLE_TELEMETRY"] = "1"
     os.environ["HF_HUB_DISABLE_TELEMETRY"] = "1"
@@ -24,6 +25,7 @@ with tempfile.TemporaryDirectory(prefix="buzz-install-check-") as directory:
     import torch
     import torchaudio
     import torchcodec
+    import transformers
     from torchcodec.decoders import AudioDecoder
     import ctranslate2
     import faster_whisper
@@ -56,6 +58,7 @@ with tempfile.TemporaryDirectory(prefix="buzz-install-check-") as directory:
     assert torch.__version__ == "2.10.0+cu126"
     assert torchaudio.__version__ == "2.10.0+cu126"
     assert torchcodec.__version__ == "0.10.0"
+    assert transformers.__version__ == "5.25.0"
     # get_arch_list() returns [] without a GPU; read the packaged build flags.
     architectures = torch._C._cuda_getArchFlags().split()
     print("Packaged PyTorch CUDA architectures:", architectures, flush=True)
@@ -109,6 +112,16 @@ with tempfile.TemporaryDirectory(prefix="buzz-install-check-") as directory:
     assert Path(get_output_file_path(**arguments)).parent == Path(os.environ["BUZZ_OUTPUT_DIRECTORY"])
     assert Path(get_output_file_path(**arguments, output_directory="/explicit")).parent == Path("/explicit")
 
+    for vendor in ("intel", "amd"):
+        migration_settings.clear()
+        os.environ["BUZZ_VULKAN"] = vendor
+        seed(migration_settings)
+        assert migration_settings.value("file_transcriber/model").model_type == ModelType.WHISPER_CPP
+        seed(settings)
+        assert settings.value("file_transcriber/model").model_type == ModelType.FASTER_WHISPER
+    os.environ.pop("BUZZ_VULKAN")
+    assert app.window.container_jobs.snapshot()["phase"] == "idle"
+
     # Reproduce the stranded live window with no microphone, then exercise the
     # same application shortcut sent by the browser toolbar (including focus).
     from unittest.mock import patch
@@ -138,6 +151,14 @@ with tempfile.TemporaryDirectory(prefix="buzz-install-check-") as directory:
                    Qt.KeyboardModifier.ControlModifier | Qt.KeyboardModifier.AltModifier)
     app.processEvents()
     assert app.window is original_window and app.window.isVisible()
+    with patch("buzz.widgets.main_window.QFileDialog.getOpenFileNames",
+               return_value=(["/uploads/example.wav"], "")) as picker, patch.object(
+                   app.window, "open_file_transcriber_widget") as review:
+        QTest.keyClick(app.window, Qt.Key.Key_U,
+                       Qt.KeyboardModifier.ControlModifier | Qt.KeyboardModifier.AltModifier)
+        app.processEvents()
+        assert picker.call_args.args[2] == "/uploads"
+        review.assert_called_once_with(["/uploads/example.wav"])
     app.window.close()
     app.quit()
     print("Buzz main window, live-window return, audio decoding/resampling, and persistent preferences: passed")

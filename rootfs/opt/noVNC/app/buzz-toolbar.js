@@ -4,34 +4,66 @@ import FileManager from './fileManager.js';
 // Match index.html's versioned URL so this is the active desktop connection.
 import UI from './ui.js?v=UNIQUE_VERSION';
 import KeyTable from '../core/input/keysym.js';
+import { jobView, storageView, matchesResult } from './buzz-workspace.js?v=UNIQUE_VERSION';
+import { setupFiles } from './buzz-files.js?v=UNIQUE_VERSION';
 import { setupStatus } from './buzz-status.js?v=UNIQUE_VERSION';
 
 const toolbar = document.createElement('header');
 toolbar.id = 'buzz-toolbar';
 toolbar.innerHTML = `
     <a class="buzz-brand" href="./" aria-label="Buzz home"><img src="app/buzz-icon.svg" width="32" height="32" alt=""><span>Buzz</span></a>
-    <span class="buzz-toolbar-hint">Your transcription workspace</span>
+    <span class="buzz-toolbar-hint">Drop a recording here</span>
     <nav aria-label="Workspace controls">
-        <button id="buzz-home" type="button" disabled title="Close live recording and return to the main page">
-            <i class="fas fa-arrow-left" aria-hidden="true"></i> Back to main page
-        </button>
+        <button id="buzz-upload" type="button" disabled><i class="fas fa-upload" aria-hidden="true"></i>Upload</button>
+        <button id="buzz-files" type="button" disabled aria-haspopup="dialog">Files</button>
+        <button id="buzz-jobs" type="button" aria-haspopup="dialog">Jobs</button>
+        <button id="buzz-download" type="button" disabled>Results</button>
         <button id="buzz-mic" type="button" hidden aria-pressed="false">
-            <i class="fas fa-microphone-slash" aria-hidden="true"></i> <span>Microphone off</span>
+            <i class="fas fa-microphone-slash" aria-hidden="true"></i><span>Mic off</span>
         </button>
-        <button id="buzz-upload" type="button" disabled>
-            <i class="fas fa-upload" aria-hidden="true"></i> Upload files
-        </button>
-        <button id="buzz-download" type="button" disabled>
-            <i class="fas fa-download" aria-hidden="true"></i> Download transcripts
-        </button>
-        <button id="buzz-files" type="button" disabled>
-            <i class="fas fa-folder-open" aria-hidden="true"></i> Manage files
-        </button>
+        <button id="buzz-more" type="button" aria-haspopup="dialog">More</button>
     </nav>
+    <dialog id="buzz-panel" aria-labelledby="buzz-heading">
+        <div class="buzz-panel-head">
+            <h2 id="buzz-heading">Workspace</h2>
+            <button id="buzz-close" type="button" aria-label="Close panel">Close</button>
+        </div>
+        <section id="buzz-progress">
+            <p id="buzz-phase" role="status"></p>
+            <progress id="buzz-meter" max="100" aria-label="Current task progress" hidden></progress>
+            <div id="buzz-stats"></div>
+            <p id="buzz-warning" role="alert" hidden></p>
+            <p>Counts cover this Buzz session. A finished task may still need an export. Manage individual jobs in the desktop.</p>
+            <button type="button" id="buzz-results">Browse results</button>
+            <label class="buzz-notify"><input type="checkbox" id="buzz-notify"> Show new completions in the tab title</label>
+        </section>
+        <section id="buzz-settings">
+            <h3>Transcription</h3>
+            <p id="buzz-engine"></p>
+            <div class="buzz-actions">
+                <button type="button" id="buzz-import" disabled>Review uploads</button>
+                <button type="button" id="buzz-home" disabled>Return to main page</button>
+                <button type="button" id="buzz-transfer" disabled>Transfer files</button>
+                <button type="button" id="buzz-screen">Fullscreen</button>
+            </div>
+            <h3>Storage</h3>
+            <div id="buzz-storage"></div>
+            <h3>Browser audio</h3>
+            <p id="buzz-audio"></p>
+            <details><summary>How to transcribe a file</summary>
+            <p>Upload or drop recordings. Open Files, select recordings, then choose Transcribe to review settings in Buzz. If folder watch already picked them up, close the transfer instead. Results opens the output folder.</p></details>
+            <h3>Support</h3>
+            <p id="buzz-version"></p>
+            <p>Anyone connected shares this desktop. Keep it on a trusted network. Diagnostics exclude names, media and task counts.</p>
+            <div class="buzz-actions" id="buzz-tools"></div>
+            <pre id="buzz-report" hidden></pre>
+            <button type="button" id="buzz-save" hidden>Save report</button>
+        </section>
+    </dialog>
     <input id="buzz-upload-input" type="file" multiple hidden>
     <span id="buzz-transfer-status" role="status" class="visually-hidden">Connecting to file tools</span>`;
 document.body.prepend(toolbar);
-setupStatus(toolbar, UI);
+
 
 const uploadButton = document.getElementById('buzz-upload');
 const homeButton = document.getElementById('buzz-home');
@@ -50,16 +82,136 @@ modal.querySelector('.fmgr-current-path').parentElement.classList.add('buzz-fold
 
 let mode = null;
 let pendingFiles = null;
+const byId = id => document.getElementById('buzz-' + id);
+const panel = byId('panel');
+const review = document.createElement('button');
+review.type = 'button';
+review.textContent = 'Review uploads';
+review.className = 'btn btn-primary mb-3';
+review.hidden = true;
+help.after(review);
+const filter = document.createElement('input');
+filter.type = 'search';
+filter.placeholder = 'Filter results in this folder';
+filter.className = 'form-control mb-3';
+filter.setAttribute('aria-label', filter.placeholder);
+filter.hidden = true;
+const format = document.createElement('select');
+format.className = 'form-select mb-3';
+format.setAttribute('aria-label', 'Result format');
+format.innerHTML = '<option value="">All formats</option><option value="txt">TXT</option>' +
+    '<option value="srt">SRT subtitles</option><option value="vtt">WebVTT subtitles</option>';
+format.hidden = true;
+format.addEventListener('change', applyFilter);
+const summary = document.createElement('p');
+summary.setAttribute('role', 'status');
+summary.hidden = true;
+help.after(filter, format, summary);
+function applyFilter() {
+    let total = 0, shown = 0;
+    for (const row of modal.querySelectorAll('.fmgr-file-list [data-fmgr-file-name]')) {
+        const visible = filter.hidden || matchesResult(row.getAttribute('data-fmgr-file-name'), filter.value, format.value);
+        row.classList.toggle('buzz-filtered', !visible);
+        total++;
+        if (visible) shown++;
+    }
+    summary.hidden = filter.hidden || total === 0;
+    summary.textContent = shown + ' of ' + total + ' entries';
+}
+filter.addEventListener('input', applyFilter);
+
+function openPanel(jobs) {
+    byId('heading').textContent = jobs ? 'Session jobs' : 'Workspace';
+    byId('progress').hidden = !jobs;
+    byId('settings').hidden = jobs;
+    panel.showModal();
+}
+byId('more').onclick = () => openPanel(false);
+byId('jobs').onclick = () => openPanel(true);
+byId('close').onclick = () => panel.close();
+byId('results').onclick = () => { panel.close(); downloadButton.click(); };
+byId('screen').hidden = !document.fullscreenEnabled;
+byId('screen').onclick = async () => {
+    try {
+        if (document.fullscreenElement) await document.exitFullscreen();
+        else await document.documentElement.requestFullscreen();
+    } catch { byId('screen').textContent = 'Fullscreen unavailable'; }
+};
+document.addEventListener('fullscreenchange', () => {
+    byId('screen').textContent = document.fullscreenElement ? 'Exit fullscreen' : 'Fullscreen';
+});
+const originalTitle = document.title;
+let lastCount = null;
+byId('notify').onchange = () => { document.title = originalTitle; };
+window.addEventListener('focus', () => { document.title = originalTitle; });
+toolbar.addEventListener('buzz-status', ({detail: {data, ready, explanation}}) => {
+    const jobs = ready ? data?.jobs : null;
+    const view = jobView(jobs);
+    byId('jobs').textContent = view.label;
+    byId('phase').textContent = view.phase;
+    byId('meter').hidden = view.percent === null;
+    byId('meter').value = view.percent ?? 0;
+    byId('stats').textContent = view.stats;
+    byId('warning').hidden = !view.warnings;
+    byId('warning').textContent = view.warnings ?
+        view.warnings + ' jobs had export errors. Check free space and permissions, then save again from Buzz history.' : '';
+    if (view.warnings && view.percent === null) byId('jobs').textContent = 'Jobs (!)';
+    byId('engine').textContent = explanation;
+    byId('version').textContent = data ? 'Buzz ' + data.buzz_version + '  /  Container ' + data.image_version : 'Waiting for status';
+    byId('storage').textContent = storageView(data?.storage);
+    byId('results').disabled = downloadButton.disabled;
+    if (jobs && lastCount !== null && jobs.finished > lastCount &&
+        byId('notify').checked && document.hidden) document.title = 'Task finished · Buzz';
+    if (jobs) lastCount = jobs.finished;
+});
+setupStatus(toolbar, UI);
+
+function reviewUploads() {
+    if (!UI.connected || !UI.rfb || UI.rfb.viewOnly) return;
+    const desktop = UI.rfb;
+    try {
+        desktop.sendKey(KeyTable.XK_Control_L, 'ControlLeft', true);
+        desktop.sendKey(KeyTable.XK_Alt_L, 'AltLeft', true);
+        desktop.sendKey('u'.charCodeAt(0), 'KeyU', true);
+    } finally {
+        desktop.sendKey('u'.charCodeAt(0), 'KeyU', false);
+        desktop.sendKey(KeyTable.XK_Alt_L, 'AltLeft', false);
+        desktop.sendKey(KeyTable.XK_Control_L, 'ControlLeft', false);
+    }
+    desktop.focus();
+}
+byId('import').onclick = () => { panel.close(); reviewUploads(); };
+review.onclick = () => {
+    review.hidden = true;
+    modal.addEventListener('hidden.bs.modal', reviewUploads, {once: true});
+    bootstrap.Modal.getOrCreateInstance(modal).hide();
+};
+FileManager.addEventListener('uploaded', path => {
+    if (mode !== 'upload' || path !== '/uploads') return;
+    help.textContent = 'Transfer complete. Choose your files in Buzz, or close this window if folder watch already imported them.';
+    review.hidden = false;
+});
+window.addEventListener('pagehide', () => UI.microphone?.stop({graceful: false}));
+for (const eventName of ['dragover', 'drop']) {
+    window.addEventListener(eventName, event => {
+        if (!event.dataTransfer?.types.includes('Files')) return;
+        event.preventDefault();
+        if (eventName === 'drop' && !uploadButton.disabled && !panel.open && !byId('library')?.open &&
+            !document.querySelector('.modal.show') && event.dataTransfer.files.length) {
+            openManager('upload', Array.from(event.dataTransfer.files));
+        }
+    });
+}
 const updateReady = () => {
     const ready = !sidebarButton.classList.contains('noVNC_hidden');
-    uploadButton.disabled = downloadButton.disabled = filesButton.disabled = !ready;
+    uploadButton.disabled = downloadButton.disabled = filesButton.disabled = byId('transfer').disabled = !ready;
     status.textContent = ready ? 'File tools ready' : 'File tools unavailable';
 };
 new MutationObserver(updateReady).observe(sidebarButton, {attributes: true, attributeFilter: ['class']});
 updateReady();
 
 const updateDesktopReady = () => {
-    homeButton.disabled = !UI.connected || !UI.rfb || UI.rfb.viewOnly;
+    review.disabled = byId('import').disabled = homeButton.disabled = !UI.connected || !UI.rfb || UI.rfb.viewOnly;
 };
 new MutationObserver(updateDesktopReady).observe(document.documentElement,
     {attributes: true, attributeFilter: ['class']});
@@ -67,6 +219,9 @@ updateDesktopReady();
 
 homeButton.addEventListener('click', () => {
     if (!UI.connected || !UI.rfb || UI.rfb.viewOnly) return;
+    if (!window.confirm('Return to the main page? This closes any live recording window.')) return;
+    panel.close();
+    UI.microphone?.stop();
     const desktop = UI.rfb;
     // Buzz handles this shortcut itself; no page reload or process restart.
     try {
@@ -81,7 +236,7 @@ homeButton.addEventListener('click', () => {
     desktop.focus();
 });
 
-// Browser microphone (opt-in BUZZ_MICROPHONE): mirror the base's sidebar control,
+// Browser microphone (BUZZ_MICROPHONE, default on): mirror the base's sidebar control,
 // which owns permission, device choice and streaming. Hidden when the option is off.
 const micSection = document.getElementById('noVNC_microphone_section');
 const micBase = document.getElementById('noVNC_microphone_button');
@@ -90,6 +245,9 @@ const micIcon = micButton.querySelector('i');
 const micLabel = micButton.querySelector('span');
 const updateMic = () => {
     micButton.hidden = !micSection || !micBase || micSection.classList.contains('noVNC_hidden');
+    byId('audio').textContent = micButton.hidden ? 'Microphone forwarding is disabled or unavailable.' :
+        !window.isSecureContext ? 'Open the HTTPS address of your mapped secure port or trusted proxy to enable microphone access.' :
+        'Sending audio forwards sound to the shared desktop. Choose Record in Buzz to transcribe it. Use the sidebar to select an input.';
     if (micButton.hidden) return;
     const on = micBase.getAttribute('aria-pressed') === 'true';
     // Browsers only expose microphones to https:// pages (or localhost).
@@ -97,9 +255,10 @@ const updateMic = () => {
     micButton.disabled = !secure || micBase.disabled;
     micButton.setAttribute('aria-pressed', String(on));
     micIcon.className = `fas ${on ? 'fa-microphone' : 'fa-microphone-slash'}`;
-    micLabel.textContent = !secure ? 'Mic needs HTTPS' : on ? 'Microphone on' : 'Microphone off';
+    micLabel.textContent = !secure ? 'Mic needs HTTPS' : on ? 'Sending audio' : 'Mic off';
     micButton.title = secure ? micBase.title
-        : 'Open Buzz from an https:// address to use your microphone.';
+        : 'Browsers only allow microphones on https:// pages. Open Buzz through your HTTPS proxy '
+            + '(for example Tailscale Serve) or your mapped HTTPS port.';
 };
 if (micSection && micBase) {
     new MutationObserver(updateMic).observe(micSection, {attributes: true, attributeFilter: ['class']});
@@ -120,7 +279,7 @@ new ResizeObserver(() => {
 const MODES = {
     upload: {
         title: 'Upload files',
-        help: 'After uploading, click + in Buzz and open your recordings from /uploads.',
+        help: 'Keep this window open until the transfer finishes.',
         folder: '/uploads',
         empty: 'Your uploaded recordings will appear here.',
     },
@@ -132,15 +291,19 @@ const MODES = {
     },
     // Full base file manager: folders, rename and delete within the allowed paths.
     manage: {
-        title: 'Manage files',
-        help: 'Make folders, rename or delete files in /output and /uploads. '
-            + 'Deleting is permanent. /input is read-only.',
+        title: 'Transfer files',
+        help: 'Use Files for organization and recoverable deletion. Input is read-only.',
         folder: '/output',
         empty: 'This folder is empty.',
     },
 };
 
 function openManager(nextMode, files = null) {
+    if (panel.open) panel.close();
+    review.hidden = true;
+    filter.value = '';
+    format.value = '';
+    format.hidden = filter.hidden = nextMode !== 'download';
     mode = nextMode;
     pendingFiles = files;
     modal.classList.toggle('buzz-transfer-mode', mode !== 'manage');
@@ -160,8 +323,10 @@ uploadButton.addEventListener('click', () => {
 picker.addEventListener('change', () => {
     if (picker.files.length) openManager('upload', picker.files);
 });
-downloadButton.addEventListener('click', () => openManager('download'));
-filesButton.addEventListener('click', () => openManager('manage'));
+const openFiles = setupFiles(toolbar, () => openManager('manage'));
+downloadButton.addEventListener('click', () => openFiles('output'));
+filesButton.addEventListener('click', () => openFiles('uploads'));
+byId('transfer').onclick = () => { panel.close(); openManager('manage'); };
 
 // Wait for the server to confirm /uploads before starting any selected files.
 FileManager.addEventListener('directory', path => {
@@ -173,6 +338,7 @@ FileManager.addEventListener('directory', path => {
             help.textContent = status.textContent;
         }
     }
+    applyFilter();
     const list = modal.querySelector('.fmgr-file-list');
     let empty = modal.querySelector('.buzz-empty-files');
     if (!list.children.length && mode) {
@@ -189,7 +355,7 @@ FileManager.addEventListener('directory', path => {
     // its mapping and deleting one would empty the whole share, so offer neither.
     for (const button of list.querySelectorAll(
         '[data-fmgr-file-action="rename"], [data-fmgr-file-action="delete"]')) {
-        button.hidden = path === '/';
+        button.hidden = true;
     }
     for (const button of list.querySelectorAll('[data-fmgr-file-action="download"]')) {
         const name = button.closest('.fmgr-file-list-entry').getAttribute('data-fmgr-file-name');
@@ -200,6 +366,8 @@ FileManager.addEventListener('directory', path => {
 
 modal.addEventListener('hidden.bs.modal', () => {
     mode = null;
+    review.hidden = format.hidden = filter.hidden = true;
+    applyFilter();
     pendingFiles = null;
     modal.classList.remove('buzz-transfer-mode', 'buzz-download-mode', 'buzz-manage-mode');
     title.textContent = 'File Manager';

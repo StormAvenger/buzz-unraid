@@ -41,6 +41,9 @@ jobs:
           python3 scripts/check-public-files.py
           python3 -m unittest discover -s tests -v
           node --test tests/test_status.mjs
+          python3 scripts/test-toolbar.py
+          docker compose config --quiet
+          RENDER_NODE=/dev/dri/renderD128 RENDER_GID=109 BUZZ_VULKAN=amd docker compose -f compose.yaml -f compose.vulkan.yaml config --quiet
           docker compose -f compose.yaml -f compose.nvidia.yaml config --quiet
           sh scripts/check-build-context.sh
       - name: Build from approved dependencies pinned by digest
@@ -53,6 +56,9 @@ jobs:
         run: sh scripts/smoke-test.sh "$IMAGE:$VERSION"
       - name: Inventory and scan the complete app image
         run: sh scripts/image-records.sh "$IMAGE:$VERSION" release-output
+      - name: Prepare isolated Early Access profiles
+        if: contains(env.VERSION, '-beta.') || contains(env.VERSION, '-rc.')
+        run: python3 scripts/ea-profiles.py "$VERSION" release-output/Buzz-EA-profiles.zip
       - name: Link matching dependency sources and package notices
         env:
           BUZZ_RELEASE_LOOKUP_TOKEN: ${{ github.token }}
@@ -69,6 +75,7 @@ jobs:
             release-output/*.txt
             release-output/SHA256SUMS
             release-output/notices.tar.gz
+            release-output/Buzz-EA-profiles.zip
           if-no-files-found: ignore
       - name: Verify the matching GitHub release exists
         if: env.SHOULD_PUBLISH == 'true'
@@ -78,7 +85,8 @@ jobs:
           gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" \
             --json tagName,isPrerelease,isDraft > /tmp/buzz-release.json
           python3 scripts/release-version.py "$RELEASE_TAG" \
-            --release-json /tmp/buzz-release.json >> "$GITHUB_ENV"
+            --release-json /tmp/buzz-release.json --revision "$GITHUB_SHA" \
+            --tag-commit "$(gh api "repos/$GITHUB_REPOSITORY/commits/$RELEASE_TAG" --jq .sha)" >> "$GITHUB_ENV"
       - name: Attach notices, sources and scan records before image publication
         if: env.SHOULD_PUBLISH == 'true'
         env:
@@ -89,6 +97,11 @@ jobs:
           release-output/*.txt release-output/SHA256SUMS
           release-output/notices.tar.gz
           --repo "$GITHUB_REPOSITORY" --clobber
+      - name: Attach isolated profiles to the prerelease
+        if: env.SHOULD_PUBLISH == 'true' && env.CHANNEL_TAGS == 'beta'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release upload "$RELEASE_TAG" release-output/Buzz-EA-profiles.zip --repo "$GITHUB_REPOSITORY" --clobber
       - name: Authenticate to GHCR
         if: env.SHOULD_PUBLISH == 'true'
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0

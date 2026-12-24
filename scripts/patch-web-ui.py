@@ -6,14 +6,27 @@ import argparse
 
 
 PATCHES = (
-    ("../../etc/cont-init.d/10-web-microphone.sh", 'if is-bool-val-false "${SECURE_CONNECTION:-0}"; then', """# Buzz: an HTTPS reverse proxy (for example Tailscale Serve) also gives the
-# browser the secure context it needs, so BUZZ_MICROPHONE=proxy skips this check.
-if is-bool-val-false "${SECURE_CONNECTION:-0}" && [ "${BUZZ_MICROPHONE:-off}" != proxy ]; then"""),
+    ("../../etc/cont-init.d/10-web-microphone.sh", 'if is-bool-val-false "${SECURE_CONNECTION:-0}"; then', """# Buzz: the microphone is reached through an HTTPS proxy (for example Tailscale
+# Serve) or Buzz's own secure web port, so Buzz-managed setups skip this check.
+if is-bool-val-false "${SECURE_CONNECTION:-0}" && [ "${BUZZ_MICROPHONE_MANAGED:-0}" != 1 ]; then"""),
     ("service-worker.js", "    // File-manager downloads are large, one-off GETs; do not cache them.", """    // Status is live data, not an offline shell asset.
-    if (url.pathname.endsWith('/buzz-status.json')) return false;
+    if (url.pathname.endsWith('/buzz-status.json') || url.pathname.endsWith('/buzz-files')) return false;
 
     // File-manager downloads are large, one-off GETs; do not cache them."""),
     ("../base/etc/nginx/default_site.conf", "\troot /opt/noVNC;", """\troot /opt/noVNC;
+    # Inherit the server's auth_request. No external port or arbitrary URI forwarding.
+    location = /buzz-files {
+        if ($request_method != POST) { return 405; }
+        access_log off;
+        client_max_body_size 128k;
+        client_body_buffer_size 128k;
+        proxy_set_header Host $http_host;
+        proxy_set_header Cookie "";
+        proxy_set_header Authorization "";
+        proxy_buffering off;
+        proxy_read_timeout 180s;
+        proxy_pass http://unix:/dev/shm/buzz-status/files.sock:/buzz-files;
+    }
     # Same authentication as the desktop. Only this allowlisted snapshot is public.
     location = /buzz-status.json {
         alias /dev/shm/buzz-status/public.json;
@@ -34,7 +47,22 @@ if is-bool-val-false "${SECURE_CONNECTION:-0}" && [ "${BUZZ_MICROPHONE:-off}" !=
     <link rel="stylesheet" href="app/buzz-toolbar.css?v=UNIQUE_VERSION">
     <script type="module" src="app/buzz-toolbar.js?v=UNIQUE_VERSION"></script>
 </head>"""),
-    ("app/fileManager.js", "        'disabled': [],", "        'disabled': [],\n        'directory': [],"),
+    ("app/fileManager.js", "        'disabled': [],", "        'disabled': [],\n        'directory': [],\n        'uploaded': [],"),
+    ("app/fileManager.js", """                terminateUpload(false);
+            }
+        }
+    }
+
+    function terminateUpload""", """                const folder = activeUpload.destDir;
+                terminateUpload(false);
+                moduleEventCallbacks['uploaded'].forEach(func => func(folder));
+            }
+        }
+    }
+
+    function terminateUpload"""),
+    ("app/fileManager.js", "        fileList.innerHTML = files.map(file => {",
+     "        fileList.innerHTML = files.filter(file => file.name !== '.buzz-trash' && !file.name.startsWith('.buzz-copy-')).map(file => {"),
     ("app/fileManager.js", "    function openFileManager() {", "    function openFileManager(initialPath = '/') {"),
     ("app/fileManager.js", "            currentPath = '/';", "            currentPath = initialPath;"),
     ("app/fileManager.js", "                        renderFileList(data.req.path, data.files);", """                        renderFileList(data.req.path, data.files);
@@ -47,7 +75,7 @@ if is-bool-val-false "${SECURE_CONNECTION:-0}" && [ "${BUZZ_MICROPHONE:-off}" !=
 
         upload: function(files) {
             if (!webSocketConnected || !fileManagerOpened || !files.length) return false;
-            if (activeUpload) return false;
+            if (activeUpload || currentPath !== '/uploads') return false;
             uploadFiles(files);
             return true;
         },"""),

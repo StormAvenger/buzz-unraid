@@ -1,0 +1,8 @@
+# Layer onto compose.yaml without compose.nvidia.yaml.
+services:
+  buzz:
+    devices:
+      - "${RENDER_NODE:?Set RENDER_NODE}:${RENDER_NODE:?Set RENDER_NODE}"
+    environment:
+      BUZZ_VULKAN: "${BUZZ_VULKAN:?Choose intel or amd}"
+      SUP_GROUP_IDS: "${RENDER_GID:?Set the numeric render device group}"

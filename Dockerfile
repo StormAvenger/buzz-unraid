@@ -3,7 +3,7 @@
 # Publication supplies an approved dependency image pinned by digest.
 ARG DEPS_IMAGE
 FROM ${DEPS_IMAGE} AS runtime
-ARG IMAGE_VERSION=0.1.2-dev
+ARG IMAGE_VERSION=0.2.0-beta.2
 ARG SOURCE_REVISION=unknown
 ARG DEPENDENCY_KEY
 ARG DEPENDENCY_SOURCES
@@ -13,7 +13,7 @@ LABEL org.stormavenger.buzz.dependency-key="${DEPENDENCY_KEY}" \
     org.opencontainers.image.source="https://github.com/StormAvenger/buzz-unraid" \
     org.opencontainers.image.revision="${SOURCE_REVISION}" \
     org.opencontainers.image.version="${IMAGE_VERSION}" \
-    org.opencontainers.image.description="Unofficial Buzz browser desktop container with NVIDIA transcription"
+    org.opencontainers.image.description="Buzz Early Access with CPU, NVIDIA and experimental Vulkan transcription"
 COPY scripts/patch-buzz.py /opt/buzz/patch-buzz.py
 RUN PYTHONDONTWRITEBYTECODE=1 /opt/venv/bin/python /opt/buzz/patch-buzz.py /opt/venv/lib/python3.12/site-packages
 COPY rootfs/ /
@@ -48,14 +48,14 @@ ENV PATH="/opt/venv/bin:${PATH}" \
     HF_HOME=/config/cache/huggingface TORCH_HOME=/config/cache/torch \
     XDG_STATE_HOME=/config/xdg/state \
     BUZZ_OUTPUT_DIRECTORY=/output \
-    BUZZ_DISABLE_TELEMETRY=1 HF_HUB_DISABLE_TELEMETRY=1 \
+    BUZZ_DISABLE_UPDATE_CHECK=1 BUZZ_DISABLE_TELEMETRY=1 HF_HUB_DISABLE_TELEMETRY=1 \
     WANDB_MODE=disabled WANDB_DISABLE_GIT=true \
     BUZZ_FORCE_CPU=false BUZZ_REDUCE_GPU_MEMORY=true \
     NVIDIA_DRIVER_CAPABILITIES=compute,utility \
     QT_X11_NO_MITSHM=1 QT_OPENGL=software PYTHONUNBUFFERED=1
-EXPOSE 5800
+EXPOSE 5800 5801
 HEALTHCHECK --interval=30s --timeout=10s --start-period=120s --retries=3 \
     CMD ["/opt/venv/bin/python", "/opt/buzz/healthcheck.py"]
-# Applies BUZZ_MICROPHONE before the base init (/init) reads its settings.
+# Applies BUZZ_MICROPHONE (default on) before the base init (/init) reads its settings.
 CMD ["/opt/buzz/start.sh"]
 # The GUI base supplies the entrypoint and runs /startapp.sh as USER_ID:GROUP_ID.

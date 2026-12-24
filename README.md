@@ -1,5 +1,7 @@
 # Buzz Transcription for Unraid
 
+**Early Access candidate 0.2.0-beta.2.** [Files and batch transcription guide](docs/FILES.md). These instructions cover development features. The public template still installs stable. [Test separately](docs/EA-TESTING.md) only after confirming the build is available.
+
 The real [Buzz](https://github.com/chidiwilliams/buzz) desktop in your browser, with NVIDIA transcription and persistent storage; an unofficial container maintained by StormAvenger.
 
 [![Latest release](https://img.shields.io/github/v/release/StormAvenger/buzz-unraid)](https://github.com/StormAvenger/buzz-unraid/releases/latest)
@@ -12,33 +14,36 @@ The real [Buzz](https://github.com/chidiwilliams/buzz) desktop in your browser, 
 - Upload files, download transcripts and manage files (folders, rename, delete) from the toolbar.
 - Persistent settings, models, and history.
 - Startup and GPU status with private diagnostics.
-- Optional browser microphone for live recording.
+- Browser microphone for live recording, with an on/off button in the top bar.
 
 ## Requirements & supported hardware
 
-Use an **amd64 Unraid server** with the **NVIDIA Driver plugin** installed and working.
+Use an **amd64 Unraid server**. The default NVIDIA setup requires the **NVIDIA Driver plugin**.
 
 - **Tested:** GTX 1080 (Pascal).
 - **Expected to work, untested:** other NVIDIA GTX 10 through RTX 40 cards.
-- **Not supported yet:** RTX 50 (Blackwell), AMD, Intel, or Apple Silicon.
-- CPU-only transcription works but is slow; the supplied Unraid template requires the NVIDIA runtime.
+- **Experimental:** [Intel Arc and AMD Radeon setup](docs/VULKAN.md) for Whisper.cpp file transcription. Hardware testing pending.
+- **Not supported yet:** RTX 50 (Blackwell) or Apple Silicon.
+- The public template defaults to NVIDIA. Generate a CPU profile to run without the NVIDIA runtime.
 
 Uses a CUDA 12.6 PyTorch build, the last line that supports Pascal GPUs.
 
 ## Install
 
-Open **Apps → search Buzz-Transcription → Install**. Choose your **Input folder** and **Output folder**, click **Apply**, then choose **WebUI** from the container’s icon menu.
+For stable, open **Apps → search Buzz-Transcription → Install**. Choose your **Input folder** and **Output folder**, click **Apply**, then choose **WebUI** from the container’s icon menu.
 
 Everything else is prefilled under **Show more settings**.
 
 ## Using Buzz
 
-1. Click **Upload files** in the top bar and choose recordings from your computer.
-2. Click Buzz’s **+** button. The picker defaults to `/uploads`; after selecting another folder, Buzz remembers it. Open `/input` for existing server recordings.
-3. Start with **Faster Whisper → Small**, choose transcription options, and start processing.
-4. Click **Download transcripts** to save finished TXT, SRT, or VTT files. Exports also appear in your Output folder.
-5. Click **Manage files** to make folders, rename, or delete old transcripts and uploads. Deleting is permanent; `/input` stays read-only.
-6. Use **Back to main page** to leave live recording without stopping file jobs.
+1. Click **Upload** or drop audio or video onto the desktop page.
+2. Wait for confirmation. Select **Review uploads** to open Buzz in `/uploads`, select the recordings, then confirm the engine and output settings. If folder watch picked them up already, close the transfer window instead. The **+** button still remembers your chosen folder.
+3. Open **Jobs** for this session's counts and reported progress. The timer shows elapsed work. If an automatic export fails, check the Jobs warning and save again from history. Automatic files with duplicate names get a numbered suffix. Optional background tab notifications contain no filenames.
+4. Open **Results** and filter by name or format to download a TXT, SRT or VTT file. Output is also available on the mapped share.
+5. **More** offers storage checks, fullscreen, file management, help and a preview of the local diagnostic report. Deleting files is permanent. The input mount stays read-only.
+6. Choose **More / Return to main page** to close a live window after confirming. File jobs keep running.
+
+See [installation profiles, listener modes and testing](docs/WORKSPACE.md) for this release candidate.
 
 ## Folders
 
@@ -51,17 +56,17 @@ Everything else is prefilled under **Show more settings**.
 
 Writable folders must allow Unraid’s default user/group **99:100** (`nobody:users`) to write.
 
-## Browser microphone (optional)
+## Browser microphone
 
-Buzz's live recording can use your browser's microphone. It is off by default. Browsers only allow microphones on `https://` pages, so choose how you open Buzz with **Browser microphone** on the template's main page:
+Buzz's live recording can use the microphone of the device you're browsing from. It is available by default; nothing is recorded until you turn it on.
 
-| Setting | When to use it | Open Buzz at |
-|---|---|---|
-| `off` | Default; no microphone | `http://SERVER-IP:8088` |
-| `proxy` | You already reach Buzz through HTTPS, e.g. Tailscale Serve or a reverse proxy | Your proxy's `https://` address |
-| `https` | No proxy; Buzz serves HTTPS itself with a self-signed certificate | `https://SERVER-IP:8088` (accept the browser warning; the WebUI shortcut still opens `http://`) |
+1. Open Buzz at an `https://` address. Browsers only allow microphones on secure pages:
+   - **Through an HTTPS proxy**, such as Tailscale Serve or a reverse proxy pointed at the normal web port.
+   - **On your network:** the **Secure web port**, `https://SERVER-IP:8449`. Accept the self-signed certificate warning.
+2. Click **Mic off** in the top bar and allow access. Click it again to turn it off.
+3. In Buzz's live recording, keep **pulse** (or **default**) as the microphone and press **Record**.
 
-Click **Apply**, open Buzz at the matching address, then click **Microphone** in the top bar and allow access. Your browser's microphone becomes Buzz's default input for live recording. With `https`, point any Tailscale Serve or proxy at `https+insecure://localhost:5800` instead of `http://`. Existing installations that do not show the setting can add a Variable with key `BUZZ_MICROPHONE`.
+On a plain `http://` address the button reads **Mic needs HTTPS**. Set **Browser microphone** to `off` to disable forwarding. Choose dual mode to retain the second HTTPS port. Existing installations with an explicit off setting must enable it. To use the Secure web port, add a Port mapping for container port `5801`.
 
 ## Updates & backups
 
@@ -83,7 +88,7 @@ Back up appdata before upgrading. Keep the previous image tag and its matching b
   Replace `sample.wav` with a spoken recording in your Input folder; the second check downloads Tiny if needed.
 - **Desktop looks small:** browser sidebar → **Settings → Scaling Mode → Remote Resizing**.
 - **Permission errors:** check writable-folder ownership and permissions for **99:100**.
-- **Port 8088 in use:** change **Web port** under **Show more settings**.
+- **EA port 8089 in use:** change **Web port** under **Show more settings**.
 - **Manual template fallback:** run in Unraid’s Terminal, then use **Docker → Add Container → Buzz-Transcription**:
 
   ```sh
@@ -92,15 +97,15 @@ Back up appdata before upgrading. Keep the previous image tag and its matching b
     https://raw.githubusercontent.com/StormAvenger/buzz-unraid/main/templates/buzz.xml
   ```
 
-For more information about a problem, download **Diagnostics** from the top bar.
+For more information about a problem, open **More / Preview diagnostics** and review before saving.
 
 ## Security & privacy
 
-This is a single-user session: browser connections share the desktop and history. Use a trusted LAN or VPN; no login is available yet. Telemetry is disabled, and diagnostics stay local until you choose to share them. The first model download comes from Hugging Face; later local transcription can run offline. URL imports and optional API features need their respective services.
+This is a single-user session: browser connections share the desktop and history. Use a trusted LAN or VPN; login is disabled by default. Review the secure profile before enabling the desktop base's authentication. Telemetry is disabled, and diagnostics stay local until you choose to share them. The first model download comes from Hugging Face; later local transcription can run offline. URL imports and optional API features need their respective services.
 
 ## Limitations
 
-Browser microphone is opt-in and verified in CI with a test tone; real browsers and microphones vary. Browser audio playback is unverified. Buzz plugins needing extra Python packages are unsupported. Faster Whisper is the tested backend.
+Microphone support is enabled by default and requires user activation. CI includes a test tone; real browsers and microphones vary. Browser audio playback is unverified. Buzz plugins needing extra Python packages are unsupported. Faster Whisper is the tested backend.
 
 ## Support
 
