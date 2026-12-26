@@ -118,3 +118,26 @@ Building from source: [development guide](docs/DEVELOPMENT.md).
 Container-specific code and original assets are licensed under the [MIT License](LICENSE).
 
 Buzz is also MIT licensed. Bundled third-party software retains its respective licenses; see [third-party notices](THIRD_PARTY_NOTICES.md).
+
+## Local diagnostics and issue reports
+
+Map /config to a persistent, writable Docker volume or an actual disk-backed appdata
+directory. Verify the host path is mounted, especially on Unraid. A tmpfs or an
+unmapped container directory cannot protect history across recreation.
+
+Set BUZZ_HISTORY to normal (default), errors (startup and fault states), or off
+(no history reads or writes). Restart after changing it. The monitor keeps the
+latest 96 changes in /config/buzz-history.json with Unix UTC seconds. It samples
+desktop, queue, storage warning and accelerator status. Backend indicates probe
+configuration, not proof a job used a GPU. No extra GPU polling or idle disk
+writes for history. Ordinary changes batch for up to a minute. Startup saves
+immediately, with an early checkpoint for the first probe or urgent transition.
+Subsequent urgent saves are limited to one per ten seconds. A sudden crash may
+lose pending events or short jobs between samples. Check the Support status
+for write failures. To erase retained history, stop Buzz and remove only that file.
+
+Under More → Support, optionally include recent history, preview and save the JSON.
+Attach it manually to an issue if comfortable. No automatic uploads. Anyone with
+desktop access can see recent filtered activity, including relative timing.
+Absolute dates, file paths, recordings, transcripts, task counts, device IDs and
+raw errors are excluded. Never attach raw container logs without checking them.

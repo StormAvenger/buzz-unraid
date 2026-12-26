@@ -72,6 +72,11 @@ export function setupStatus(toolbar, UI) {
 
     function render() {
         const fresh = latest && Date.now() - lastSuccess < 15000 && Date.now() - lastAdvance < 20000;
+        const historyLabel = toolbar.querySelector('#buzz-history-state');
+        if (historyLabel) historyLabel.textContent = !fresh ? 'Waiting for history status' :
+            ({saved: latest.history?.pending ? 'Local history · changes pending' : 'History saved under /config',
+              off: 'Local history disabled', write_failed: 'Cannot save history. Check /config permissions and free space.'}
+             [latest.history?.status] || 'History status unavailable');
         const ready = fresh && latest.desktop === 'ready' && UI.connected;
         const status = gpuStatus(fresh ? latest : null);
         const {state, label, light, explanation, rows} = status;
@@ -131,10 +136,15 @@ export function setupStatus(toolbar, UI) {
         window.setTimeout(poll, 2000);
     }
     retry.addEventListener('click', () => window.location.reload());
+    const includeHistory = toolbar.querySelector('#buzz-include-history');
+    includeHistory?.addEventListener('change', () => {
+        toolbar.querySelector('#buzz-report').hidden = true;
+        toolbar.querySelector('#buzz-save').hidden = true;
+    });
     diagnostics.addEventListener('click', () => {
         // Deliberately export a schema, not raw logs or a DOM/environment dump.
         const report = buildDiagnostics(latest, UI.connected,
-            Date.now() - lastSuccess < 15000 && Date.now() - lastAdvance < 20000);
+            Date.now() - lastSuccess < 15000 && Date.now() - lastAdvance < 20000, includeHistory?.checked === true);
         const preview = toolbar.querySelector('#buzz-report');
         preview.textContent = JSON.stringify(report, null, 2);
         preview.hidden = false;
@@ -155,9 +165,9 @@ export function setupStatus(toolbar, UI) {
     poll();
 }
 
-export function buildDiagnostics(latest, connected, recent) {
+export function buildDiagnostics(latest, connected, recent, includeHistory = false) {
     const cleanState = (value, allowed) => allowed.includes(value) ? value : 'unknown';
-    const cleanVersion = value => typeof value === 'string' && /^[0-9A-Za-z.+-]{1,48}$/.test(value) ? value : 'unknown';
+    const cleanVersion = value => typeof value === 'string' && /^v?\d+\.\d+\.\d+(?:-(?:rc|beta|alpha)\.?\d+)?$/.test(value) ? value : 'unknown';
     const cleanEvent = (event = {}) => ({
         seconds: Number.isSafeInteger(event.seconds) && event.seconds >= 0 ? event.seconds : 0,
         desktop: cleanState(event.desktop, ['starting', 'ready', 'delayed', 'stopped']),
@@ -165,6 +175,15 @@ export function buildDiagnostics(latest, connected, recent) {
         cpu_mode: event.cpu_mode === true,
     });
     return {
+        ...(includeHistory && Array.isArray(latest?.history?.events) ? {
+            history: latest.history.events.slice(-40).map(item => ({
+                ...cleanEvent(item || {}),
+                backend: cleanState(item?.backend, ['intel', 'amd', 'cuda', 'cpu']),
+                phase: cleanState(item?.phase, ['idle', 'starting', 'downloading', 'transcribing']),
+                event: cleanState(item?.event, ['start', 'change', 'probe', 'job_failed',
+                    'export_warning', 'finished', 'cancelled', 'skipped', 'storage_warning']),
+            })),
+        } : {}),
         schema: 1,
         privacy: 'Technical checks only. No raw logs, media, transcripts, credentials, private paths, hostnames, IP addresses, or GPU identifiers.',
         image_version: cleanVersion(latest?.image_version),
