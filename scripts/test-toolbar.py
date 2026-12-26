@@ -32,6 +32,7 @@ const fetch = async (url, opts) => url === './buzz-files' ? {ok:true, json:async
         name, key:name, size:1024, modified:1, stamp:'abc', ext:name.split('.')[1], media:i<2
     })), roots:['uploads','input','output'], free:1073741824
 })} : ({ok:true, json:async () => ({
+    history:{status:'saved',events:[{event:'start',path:'PRIVATE'}]},
     schema:1, desktop:'ready', updated_at:1234, gpu:{state:'vulkan',backend:'intel',model:'Intel Arc A380'},
     jobs:{phase:'transcribing',percent:51,queued:3,finished:1,filename:'PRIVATE'},
     storage:{config:'ok',output:'low'}, image_version:'dev', buzz_version:'1.4.5'
@@ -55,10 +56,30 @@ setTimeout(async () => {
     byId('close').click();
     byId('more').click();
     check(byId('storage').textContent.includes('Under 1 GiB'), 'storage');
-    byId('diagnostics').click();
+    const downloads = [];
+    HTMLAnchorElement.prototype.click = function(){downloads.push(this.download)};
+    byId('download-status').click();
+    byId('download-history').click();
+    check(downloads.join() === 'buzz-diagnostics.json,buzz-diagnostics-history.json', 'direct downloads');
+    byId('preview').open = true;
+    byId('include-history').click();
+    check(JSON.parse(byId('report').textContent).history.length === 1, 'preview');
     check(!byId('report').hidden && !byId('report').textContent.includes('PRIVATE'), 'privacy');
     byId('close').click();
-    byId('download').click();
+    byId('audio-menu').querySelector('summary').click();
+    check(byId('audio-menu').open && byId('mic-state').textContent, 'microphone menu');
+    document.dispatchEvent(new KeyboardEvent('keydown', {key:'Escape'}));
+    check(!byId('audio-menu').open, 'microphone close');
+    const dt = new DataTransfer();
+    dt.items.add(new File(['sample'], 'sample.wav'));
+    let received;
+    FileManager.upload = files => {received = files[0].name; return true};
+    window.dispatchEvent(new DragEvent('drop',{dataTransfer:dt}));
+    check(folders.at(-1) === '/uploads', 'drop folder');
+    callbacks.directory('/uploads');
+    check(received === 'sample.wav', 'drop transfer');
+    bootstrap.Modal.getOrCreateInstance(modal).hide();
+    byId('files').click();
     await new Promise(resolve => setTimeout(resolve, 15));
     const lib = byId('library');
     const control = id => lib.querySelector('[data-id="' + id + '"]');

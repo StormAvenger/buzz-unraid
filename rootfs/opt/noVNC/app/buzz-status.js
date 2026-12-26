@@ -54,12 +54,6 @@ export function setupStatus(toolbar, UI) {
     });
     let previousGPU;
     toolbar.querySelector('nav').before(gpu);
-    const diagnostics = document.createElement('button');
-    diagnostics.type = 'button';
-    diagnostics.id = 'buzz-diagnostics';
-    diagnostics.textContent = 'Preview diagnostics';
-    diagnostics.title = 'Download a technical status report. No recordings, transcripts, credentials, or private paths.';
-    toolbar.querySelector('#buzz-tools').append(diagnostics);
     const overlay = document.getElementById('buzz-startup');
     const title = document.getElementById('buzz-startup-title');
     const message = document.getElementById('buzz-startup-message');
@@ -72,6 +66,12 @@ export function setupStatus(toolbar, UI) {
 
     function render() {
         const fresh = latest && Date.now() - lastSuccess < 15000 && Date.now() - lastAdvance < 20000;
+        const hasHistory = fresh && Array.isArray(latest.history?.events) && latest.history.events.length > 0;
+        toolbar.querySelector('#buzz-download-history').disabled = !hasHistory;
+        toolbar.querySelector('#buzz-include-history').disabled = !hasHistory;
+        toolbar.querySelector('#buzz-history-help').textContent = hasHistory ?
+            'Adds ' + latest.history.events.length + ' recent events across sessions with relative times.' :
+            'No recent history available. Check the local history status above.';
         const historyLabel = toolbar.querySelector('#buzz-history-state');
         if (historyLabel) historyLabel.textContent = !fresh ? 'Waiting for history status' :
             ({saved: latest.history?.pending ? 'Local history · changes pending' : 'History saved under /config',
@@ -106,7 +106,7 @@ export function setupStatus(toolbar, UI) {
         retry.hidden = !delayed && !everReady;
         title.textContent = everReady ? 'Reconnecting to Buzz…' : 'Starting Buzz…';
         if (!fresh) {
-            message.textContent = 'Waiting for container status. Keep this page open; if it stays here, retry or open More for diagnostics.';
+            message.textContent = 'Waiting for container status. Keep this page open; if it stays here, retry or open Options for diagnostics.';
         } else if (latest.desktop === 'stopped') {
             message.textContent = 'Buzz has stopped. Its supervisor should reopen it automatically. If this repeats, download diagnostics.';
         } else if (latest.desktop === 'delayed') {
@@ -137,28 +137,26 @@ export function setupStatus(toolbar, UI) {
     }
     retry.addEventListener('click', () => window.location.reload());
     const includeHistory = toolbar.querySelector('#buzz-include-history');
-    includeHistory?.addEventListener('change', () => {
-        toolbar.querySelector('#buzz-report').hidden = true;
-        toolbar.querySelector('#buzz-save').hidden = true;
-    });
-    diagnostics.addEventListener('click', () => {
-        // Deliberately export a schema, not raw logs or a DOM/environment dump.
-        const report = buildDiagnostics(latest, UI.connected,
-            Date.now() - lastSuccess < 15000 && Date.now() - lastAdvance < 20000, includeHistory?.checked === true);
-        const preview = toolbar.querySelector('#buzz-report');
-        preview.textContent = JSON.stringify(report, null, 2);
-        preview.hidden = false;
-        toolbar.querySelector('#buzz-save').hidden = false;
-    });
-    toolbar.querySelector('#buzz-save').addEventListener('click', () => {
-        const report = JSON.parse(toolbar.querySelector('#buzz-report').textContent);
+    const preview = toolbar.querySelector('#buzz-preview');
+    const makeReport = history => buildDiagnostics(latest, UI.connected,
+        Date.now() - lastSuccess < 15000 && Date.now() - lastAdvance < 20000, history);
+    function refreshPreview() {
+        if (preview.open) toolbar.querySelector('#buzz-report').textContent =
+            JSON.stringify(makeReport(includeHistory.checked), null, 2);
+    }
+    preview.addEventListener('toggle', refreshPreview);
+    includeHistory.addEventListener('change', refreshPreview);
+    function download(history) {
+        const report = makeReport(history);
         const url = URL.createObjectURL(new Blob([JSON.stringify(report, null, 2)], {type: 'application/json'}));
         const link = document.createElement('a');
         link.href = url;
-        link.download = 'buzz-diagnostics.json';
+        link.download = history ? 'buzz-diagnostics-history.json' : 'buzz-diagnostics.json';
         link.click();
         window.setTimeout(() => URL.revokeObjectURL(url), 10000);
-    });
+    }
+    toolbar.querySelector('#buzz-download-status').onclick = () => download(false);
+    toolbar.querySelector('#buzz-download-history').onclick = () => download(true);
     new MutationObserver(render).observe(document.documentElement,
         {attributes: true, attributeFilter: ['class']});
     render();
@@ -190,6 +188,7 @@ export function buildDiagnostics(latest, connected, recent, includeHistory = fal
         buzz_version: cleanVersion(latest?.buzz_version),
         status_received_recently: recent === true,
         desktop_connected: connected === true,
+        history_status: cleanState(latest?.history?.status, ['off', 'saved', 'pending', 'write_failed', 'unreadable']),
         current: cleanEvent({seconds: latest?.uptime_seconds, desktop: latest?.desktop,
             gpu: latest?.gpu?.state, cpu_mode: latest?.cpu_mode}),
         events: Array.isArray(latest?.events) ? latest.events.slice(-40).map(event => cleanEvent(event || {})) : [],

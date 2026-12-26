@@ -9,3 +9,10 @@ assert.equal(buildDiagnostics(data, true, true).history, undefined);
 const report = buildDiagnostics(data, true, true, true);
 assert.equal(report.history[0].event, 'job_failed');
 assert.doesNotMatch(JSON.stringify(report), /privateCanary|PrivateHost|utc|123/i);
+
+data.storage = {config: 'ok', uploads: 'privateCanary', secret: 'privateCanary'};
+data.history.status = 'saved';
+const snapshot = buildDiagnostics(data, true, true);
+assert.equal(snapshot.storage, undefined);
+assert.equal(snapshot.history_status, 'saved');
+assert.doesNotMatch(JSON.stringify(snapshot), /privateCanary|secret/);
