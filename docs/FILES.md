@@ -4,11 +4,11 @@ Use a separate test instance with disposable media. Anyone who can operate the s
 
 ## Work through a batch
 
-1. Use Upload or drop files on the desktop. Wait for the transfer to finish. Close the transfer window and open Files for uploads, or Results for exports.
+1. Use Upload or drop files on the desktop. Wait for the transfer to finish. Close the transfer window and open Files for uploads and exported Results.
 2. Choose Uploads, Results or read-only Input. Use the breadcrumbs to navigate. Search within the folder and sort by name, type, modification time or size.
 3. Check items or click file names. Shift-click selects a range. Ctrl-click or Command-click selects a folder without opening it. Ctrl+A or Command+A selects visible entries. Changing the search, filter or folder clears the selection. Related files selects visible files sharing one base name.
 4. Choose Transcribe for selected media. The desktop opens the native settings window for review. Confirm only once. Skip this action when folder watch already imported the recordings. Use Jobs to follow progress.
-5. Preview one supported text or audio file, copy text on compatible secure origins or download a selection as a ZIP. Audio decoding depends on the browser. Preview limits are 1 MiB for text and 32 MiB for audio. Downloads and ZIP bundles in Files are limited to 256 MiB per action. Use More, then Transfer files for larger individual downloads.
+5. Preview one supported text or audio file, copy text on compatible secure origins or download a selection as a ZIP. Audio decoding depends on the browser. Preview limits are 1 MiB for text and 32 MiB for audio. Downloads and ZIP bundles in Files are limited to 256 MiB per action. Use Options, then Transfer files for larger individual downloads.
 
 ## Organize and recover
 
