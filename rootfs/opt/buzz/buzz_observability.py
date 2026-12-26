@@ -195,6 +195,8 @@ def monitor(pid):
     version = Path('/usr/share/buzz-container/VERSION').read_text().strip()
     version = version if re.fullmatch(r'[0-9A-Za-z.+-]{1,48}', version) else 'unknown'
     started = time.monotonic()
+    from buzz_history import History
+    history = History()
     probe = StartupProbe()
     gpu = {'state': 'checking'}
     events = []
@@ -211,6 +213,8 @@ def monitor(pid):
             jobs = public_jobs(beat.get('jobs'))
             if alive:
                 gpu = probe.update(time.monotonic(), ready, jobs)
+            history.observe(elapsed, state, gpu['state'], probe.backend, cpu_mode,
+                            jobs, storage.copy(), probe.process is not None)
             current = (state, gpu['state'], cpu_mode)
             if current != previous:
                 events.append({'seconds': elapsed, 'desktop': state,
@@ -221,7 +225,7 @@ def monitor(pid):
                 'schema': 1, 'image_version': version, 'buzz_version': '1.4.5',
                 'desktop': state, 'gpu': gpu, 'cpu_mode': cpu_mode,
                 'uptime_seconds': elapsed, 'updated_at': int(time.time()),
-                'events': events, 'jobs': jobs, 'storage': storage.copy(),
+                'history': history.public(), 'events': events, 'jobs': jobs, 'storage': storage.copy(),
             })
             if not alive:
                 return

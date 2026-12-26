@@ -46,7 +46,13 @@ with urlopen("http://127.0.0.1:5800/buzz-status.json") as response:
     assert "no-store" in response.headers["Cache-Control"]
     report = json.load(response)
 assert report["schema"] == 1 and report["desktop"] == "ready"
-assert set(report) == {"schema", "image_version", "buzz_version", "desktop", "gpu", "cpu_mode", "uptime_seconds", "updated_at", "events", "jobs", "storage"}
+assert set(report) == {"schema", "image_version", "buzz_version", "desktop", "gpu", "cpu_mode", "uptime_seconds", "updated_at", "events", "jobs", "storage", "history"}
+history = report["history"]
+assert set(history) == {"events", "status", "pending"}
+assert history["status"] == "saved" and 0 < len(history["events"]) <= 40
+assert Path("/config/buzz-history.json").stat().st_size > 0
+for event in history["events"]:
+    assert set(event) == {"seconds", "event", "desktop", "gpu", "backend", "cpu_mode", "phase"}
 assert report["jobs"]["phase"] == "idle"
 assert set(report["jobs"]) == {"phase", "percent", "elapsed", "export_warnings", "queued", "failed", "skipped", "finished", "cancelled"}
 assert set(report["storage"]) <= {"config", "input", "output", "uploads"}

@@ -55,6 +55,9 @@ toolbar.innerHTML = `
             <h3>Support</h3>
             <p id="buzz-version"></p>
             <p>Anyone connected shares this desktop. Keep it on a trusted network. Diagnostics exclude names, media and task counts.</p>
+            <p id="buzz-history-state"></p>
+            <label><input type="checkbox" id="buzz-include-history"> Include recent activity from this and earlier sessions (up to 40 events, relative times only)</label>
+            <p>Preview before saving. Nothing is sent automatically.</p>
             <div class="buzz-actions" id="buzz-tools"></div>
             <pre id="buzz-report" hidden></pre>
             <button type="button" id="buzz-save" hidden>Save report</button>
