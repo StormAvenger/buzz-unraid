@@ -188,8 +188,6 @@ export function buildDiagnostics(latest, connected, recent, includeHistory = fal
         buzz_version: cleanVersion(latest?.buzz_version),
         status_received_recently: recent === true,
         desktop_connected: connected === true,
-        storage: Object.fromEntries(['config', 'input', 'output', 'uploads'].map(key =>
-            [key, cleanState(latest?.storage?.[key], ['ok', 'low', 'check'])])),
         history_status: cleanState(latest?.history?.status, ['off', 'saved', 'pending', 'write_failed', 'unreadable']),
         current: cleanEvent({seconds: latest?.uptime_seconds, desktop: latest?.desktop,
             gpu: latest?.gpu?.state, cpu_mode: latest?.cpu_mode}),

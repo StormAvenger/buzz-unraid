@@ -13,7 +13,6 @@ assert.doesNotMatch(JSON.stringify(report), /privateCanary|PrivateHost|utc|123/i
 data.storage = {config: 'ok', uploads: 'privateCanary', secret: 'privateCanary'};
 data.history.status = 'saved';
 const snapshot = buildDiagnostics(data, true, true);
-assert.equal(snapshot.storage.config, 'ok');
-assert.equal(snapshot.storage.uploads, 'unknown');
+assert.equal(snapshot.storage, undefined);
 assert.equal(snapshot.history_status, 'saved');
 assert.doesNotMatch(JSON.stringify(snapshot), /privateCanary|secret/);
