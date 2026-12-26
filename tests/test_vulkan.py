@@ -40,6 +40,13 @@ class VulkanTests(unittest.TestCase):
         self.assertEqual(probe.call_count, 2)
 
     @patch("subprocess.check_output")
+    def test_model_matches_first_hardware_device(self, probe):
+        probe.return_value = ("GPU0:\ndeviceType = CPU\ndeviceName = software\n"
+                              "GPU1:\ndeviceType = PHYSICAL_DEVICE_TYPE_DISCRETE_GPU\n"
+                              "deviceName = Intel Arc A380\ndeviceUUID = PRIVATE\n")
+        self.assertEqual(configure({"BUZZ_VULKAN": "intel"}, self.root), "Intel Arc A380")
+
+    @patch("subprocess.check_output")
     def test_defaults(self, probe):
         for env in ({}, {"BUZZ_VULKAN": "intel", "BUZZ_FORCE_CPU": "true"}):
             original = env.copy()

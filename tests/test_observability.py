@@ -15,6 +15,18 @@ spec.loader.exec_module(status)
 
 
 class ObservabilityTests(unittest.TestCase):
+    def test_probe_only_exposes_valid_display_fields(self):
+        process = Mock(returncode=0)
+        process.poll.return_value = 0
+        for model in ('NVIDIA GeForce GTX 1080', 'Intel(R) Arc(tm) A380 Graphics', 'AMD Radeon RX 6600'):
+            process.communicate.return_value = (json.dumps(dict(state='available', model=model,
+                memory_mib=8192, uuid='PRIVATE', serial='PRIVATE')), None)
+            self.assertEqual(status.finish_probe(process, 0, 1),
+                             dict(state='available', model=model, memory_mib=8192))
+        process.communicate.return_value = (json.dumps(dict(state='available',
+            model='NVIDIA /config/private', memory_mib=-1)), None)
+        self.assertEqual(status.finish_probe(process, 0, 1), dict(state='available'))
+
     def test_readiness_requires_same_process_and_recent_event_loop(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

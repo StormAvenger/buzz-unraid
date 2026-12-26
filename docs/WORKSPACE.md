@@ -2,6 +2,16 @@
 
 Use a disposable install on a trusted network. Keep the prior tag and a matching appdata backup. Do not point a test container at production folders or a live transcription queue. Use a separate container name, ports and empty writable mounts. No release or production image is supplied.
 
+## GPU acceleration light
+
+Open **GPU acceleration** in the toolbar to see the startup check, detected model when available, backend and compatible engine. CUDA also reports total device memory. Press Escape or click outside to close.
+
+- Green means CUDA compute and Faster Whisper compatibility checks passed.
+- Yellow means checking, CPU mode, stale status or a Vulkan device detected without verified transcription.
+- Red means unavailable, failed, timed out or automatic CPU fallback. Open the dropdown for troubleshooting.
+
+The check covers the configured backend at startup. It does not measure live GPU usage or list every card in the host. Downloaded diagnostics exclude the model and memory.
+
 ## Choose an install profile
 
 The public template stays on stable. Local templates are generated separately from scripts/early-access.xml.in. The normal template preserves the NVIDIA runtime. For an independent local template run the matching command from a complete candidate checkout. Set --image to the exact locally built tag. The generator leaves the public template URL blank. Check name, paths, ports and image before applying.
