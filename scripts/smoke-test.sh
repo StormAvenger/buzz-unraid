@@ -92,9 +92,10 @@ with urlopen("https://127.0.0.1:5801/", context=ssl._create_unverified_context()
 docker exec --user 99:100 "$buzz_name" python /opt/buzz/check-install.py
 docker exec --user 99:100 "$buzz_name" python -c \
     'from pathlib import Path; [ (Path(p)/"smoke.txt").write_text("persistent") for p in ("/config", "/uploads", "/output") ]'
-docker exec -i --user 99:100 "$buzz_name" python - < "$(dirname "$0")/check-warm-start.py"
+docker stats --no-stream --format 'Cold start after smoke checks: {{.MemUsage}}, {{.PIDs}} tasks' "$buzz_name"
 docker restart "$buzz_name" >/dev/null
 wait_healthy
+docker stats --no-stream --format 'Warm start: {{.MemUsage}}, {{.PIDs}} tasks' "$buzz_name"
 docker exec "$buzz_name" python -c '
 import json
 from urllib.request import urlopen

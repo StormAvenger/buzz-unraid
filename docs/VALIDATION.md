@@ -18,7 +18,7 @@ Only test on a host that is stable without Buzz. Investigate host machine checks
 2. Repeat with the intended GPU mapping and Force CPU off. On NVIDIA, set `BUZZ_CUDA_PROBE=off` to isolate the optional compute test. This setting does not disable GPU use in Buzz. Compare with the default probe enabled. It starts once after four idle seconds and uses single-threaded CPU math settings in its own process.
 3. Use one public audio fixture and the same model for repeated jobs. Check output, queue behavior and memory after each batch. Stop on host errors, driver resets, increasing resource use without a plateau or repeated restarts. Verify a sustained idle period and a representative workload before promoting a candidate.
 
-The disposable smoke test compares the peak resident memory of the preferences helper before and after importing the model loader. This is a helper measurement, not whole-container memory. It also waits for a healthy desktop and checks the status endpoint again after restart.
+The disposable smoke test logs container memory and task counts, waits for a healthy desktop and checks the status endpoint again after restart. These are point-in-time observations, not peak usage.
 
 Use disposable containers and public fixtures. On supported NVIDIA hardware run `gpu-check.py`, including an offline transcription using an existing model and a public speech sample. Detection alone is insufficient: actual CUDA computation and inference must work. Test startup/reconnection guidance, GPU availability, transfers, the main-page return and the locally downloaded diagnostic schema. Verify file permissions, read-only inputs, export destinations and recreation with the same test mappings when applicable.
 

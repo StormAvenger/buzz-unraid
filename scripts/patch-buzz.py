@@ -50,6 +50,14 @@ PATCHES = (
     ),
     (
         "buzz/widgets/application.py",
+        "        self.settings = Settings()",
+        # Load the persisted model types before Qt reads Python-valued settings.
+        "        from buzz_preferences import seed\n"
+        "        self.settings = Settings()\n"
+        "        seed(self.settings.settings)",
+    ),
+    (
+        "buzz/widgets/application.py",
         "        self.window = MainWindow(transcription_service)",
         "        self.window = MainWindow(transcription_service)\n\n"
         "        from PyQt6.QtGui import QKeySequence, QShortcut\n"

@@ -8,7 +8,7 @@
 
 ## What's new
 
-The CUDA test waits for an idle desktop and runs with limited CPU threads. CPU and Vulkan modes skip the extra test process. Existing preferences avoid a redundant model import. Temporary status write errors can recover. File requests have a socket inactivity timeout and individual selections update only the affected row.
+The CUDA test waits for an idle desktop and runs with limited CPU threads. CPU and Vulkan modes skip the extra test process. Buzz initializes preferences in the desktop process instead of loading models in a separate helper. Temporary status write errors can recover. File requests have a socket inactivity timeout and individual selections update only the affected row.
 
 ## Upgrade notes
 
