@@ -32,7 +32,7 @@ const fetch = async (url, opts) => url === './buzz-files' ? {ok:true, json:async
         name, key:name, size:1024, modified:1, stamp:'abc', ext:name.split('.')[1], media:i<2
     })), roots:['uploads','input','output'], free:1073741824
 })} : ({ok:true, json:async () => ({
-    schema:1, desktop:'ready', updated_at:1234, gpu:{state:'vulkan'},
+    schema:1, desktop:'ready', updated_at:1234, gpu:{state:'vulkan',backend:'intel',model:'Intel Arc A380'},
     jobs:{phase:'transcribing',percent:51,queued:3,finished:1,filename:'PRIVATE'},
     storage:{config:'ok',output:'low'}, image_version:'dev', buzz_version:'1.4.5'
 })});
@@ -42,6 +42,14 @@ setTimeout(async () => {
     function check(value, message) { if (!value) throw Error(message); }
     check(byId('jobs').textContent === 'Jobs 51%', 'progress');
     check(toolbar.scrollWidth <= document.documentElement.clientWidth + 1, 'overflow');
+    const indicator = toolbar.querySelector('.buzz-gpu');
+    indicator.querySelector('summary').click();
+    const bounds = indicator.querySelector('div').getBoundingClientRect();
+    check(indicator.open && indicator.dataset.light === 'yellow', 'gpu light');
+    check(indicator.textContent.includes('Intel Arc A380') && indicator.textContent.includes('Whisper.cpp'), 'gpu info');
+    check(bounds.left >= 0 && bounds.right <= innerWidth && bounds.width > 0, 'gpu panel width');
+    document.dispatchEvent(new KeyboardEvent('keydown', {key:'Escape'}));
+    check(!indicator.open, 'gpu close');
     byId('jobs').click();
     check(panel.open && byId('stats').textContent.includes('3 queued'), 'job dialog');
     byId('close').click();

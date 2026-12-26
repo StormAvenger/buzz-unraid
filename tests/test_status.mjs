@@ -1,7 +1,21 @@
 // SPDX-License-Identifier: MIT
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildDiagnostics } from '../rootfs/opt/noVNC/app/buzz-status.js';
+import { buildDiagnostics, gpuStatus } from '../rootfs/opt/noVNC/app/buzz-status.js';
+
+test('GPU indicator distinguishes compatibility from detection, fallback and CPU preference', () => {
+    const gpu = {state: 'available', backend: 'cuda', model: 'NVIDIA GTX 1080', memory_mib: 8192};
+    assert.equal(gpuStatus({gpu}).light, 'green');
+    assert.ok(gpuStatus({gpu}).rows.some(row => row[1] === '8.0 GiB'));
+    assert.equal(gpuStatus({gpu, cpu_mode:true}).light, 'yellow');
+    assert.equal(gpuStatus(null).light, 'yellow');
+    for (const state of ['checking','cpu','vulkan','unknown','constructor'])
+        assert.equal(gpuStatus({gpu:{state}}).light, 'yellow');
+    for (const state of ['fallback','unavailable','failed','timeout'])
+        assert.equal(gpuStatus({gpu:{state}}).light, 'red');
+    assert.equal(gpuStatus({gpu:{state:'fallback'}, cpu_mode:true}).light, 'red');
+    assert.ok(!JSON.stringify(buildDiagnostics({gpu}, true, true)).includes(gpu.model));
+});
 
 test('diagnostics exclude unknown fields and raw logs at every level', () => {
     const privateValue = '/config/private-recording.wav';

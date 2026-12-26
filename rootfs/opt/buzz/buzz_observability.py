@@ -62,22 +62,27 @@ def gpu_probe():
     # exception messages can enter the browser report.
     if os.getenv("BUZZ_VULKAN", "off") in ("intel", "amd"):
         state = os.getenv("BUZZ_PROBE_STATE")
-        return {"state": state if state in ("vulkan", "fallback") else "cpu"}
+        if state == "vulkan":
+            return {"state": state, "model": os.getenv("BUZZ_PROBE_MODEL", "")}
+        return {"state": "fallback" if state == "fallback" else "cpu"}
     if os.getenv("BUZZ_FORCE_CPU", "false").lower() == "true":
         return {"state": "cpu"}
     import torch
     import ctranslate2
     if not torch.cuda.is_available():
         return {'state': 'unavailable'}
-    a = torch.ones((32, 32), device='cuda', dtype=torch.float32)
-    result = a @ a
-    torch.cuda.synchronize()
-    if result[0, 0].item() != 32:
-        return {'state': 'failed'}
-    supported = ctranslate2.get_supported_compute_types('cuda', 0)
-    if 'int8_float32' not in supported:
-        return {'state': 'failed'}
-    return {'state': 'available'}
+    gpu = {'state': 'failed'}
+    try:
+        props = torch.cuda.get_device_properties(0)
+        gpu.update(model=props.name, memory_mib=props.total_memory // (1024 ** 2))
+        a = torch.ones((32, 32), device='cuda', dtype=torch.float32)
+        result = a @ a
+        torch.cuda.synchronize()
+        if result[0, 0].item() == 32 and 'int8_float32' in ctranslate2.get_supported_compute_types('cuda', 0):
+            gpu['state'] = 'available'
+    except Exception:
+        pass  # Keep detected hardware, never return exception text.
+    return gpu
 
 
 def finish_probe(process, started, now):
@@ -91,7 +96,17 @@ def finish_probe(process, started, now):
     try:
         data = json.loads(output) if process.returncode == 0 else {}
         code = data.get('state')
-        return {'state': code if code in {'available', 'unavailable', 'failed', 'vulkan', 'cpu', 'fallback'} else 'failed'}
+        if code not in ('available', 'unavailable', 'failed', 'vulkan', 'cpu', 'fallback'):
+            return {'state': 'failed'}
+        gpu = {'state': code}
+        model = data.get('model')
+        if code in ('available', 'failed', 'vulkan') and isinstance(model, str) and re.fullmatch(
+                r'(?:NVIDIA|GeForce|Tesla|Quadro|AMD|Radeon|Intel|Mesa Intel)[ A-Za-z0-9()+.,_-]{1,86}', model):
+            gpu['model'] = model
+        memory = data.get('memory_mib')
+        if code in ('available', 'failed') and type(memory) is int and 0 < memory <= 1048576:
+            gpu['memory_mib'] = memory
+        return gpu
     except (ValueError, AttributeError):
         return {'state': 'failed'}
 
@@ -126,6 +141,9 @@ def monitor(pid):
                 result = finish_probe(process, started, time.monotonic())
                 if result:
                     gpu = result
+                    vendor = os.getenv('BUZZ_VULKAN')
+                    if gpu['state'] != 'cpu':
+                        gpu['backend'] = vendor if vendor in ('intel', 'amd') else 'cuda'
             current = (state, gpu['state'], cpu_mode)
             if current != previous:
                 events.append({'seconds': elapsed, 'desktop': state,

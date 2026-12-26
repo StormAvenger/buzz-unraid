@@ -1,23 +1,57 @@
 // SPDX-License-Identifier: MIT
 // These are availability checks, not a claim about the backend of a running job.
 const gpuMessages = {
-    checking: ['Checking GPU…', 'Checking the selected GPU backend.'],
-    fallback: ['CPU fallback', 'Vulkan unavailable. Check the render device and group, then restart.'],
-    vulkan: ['Vulkan detected', 'Choose Whisper.cpp for files. Detection does not verify GPU use during transcription.'],
-    available: ['GPU available', 'CUDA computation and Faster Whisper capability checks passed. Individual jobs still use the backend selected in Buzz.'],
-    unavailable: ['GPU unavailable', 'Check the Unraid NVIDIA Driver plugin and the container’s GPU selection, then restart the container.'],
-    failed: ['GPU check failed', 'The GPU could not complete its compatibility check. Check the NVIDIA driver and GPU selection.'],
-    timeout: ['GPU check timed out', 'The GPU did not respond within 45 seconds. Check the NVIDIA driver, then restart the container.'],
-    cpu: ['CPU mode', 'Check Force CPU in Buzz. For Vulkan fallback, check the render device and SUP_GROUP_IDS, then restart.'],
-    unknown: ['GPU status unavailable', 'The container status service is not responding. Retry the connection or download diagnostics.'],
+    available: ['Available', 'green', 'CUDA compute and Faster Whisper checks passed. Each job uses the engine selected in Buzz.'],
+    vulkan: ['Detected', 'yellow', 'Choose Whisper.cpp for files. GPU transcription has not been verified.'],
+    checking: ['Checking', 'yellow', 'Testing GPU compatibility at startup.'],
+    cpu: ['CPU mode', 'yellow', 'CPU mode is selected. Check Force CPU in Buzz and the container settings.'],
+    unknown: ['Unknown', 'yellow', 'Waiting for fresh container status.'],
+    fallback: ['CPU fallback', 'red', 'Vulkan unavailable. Check the render device and SUP_GROUP_IDS, then restart.'],
+    unavailable: ['Unavailable', 'red', 'Check the Unraid NVIDIA Driver plugin and GPU passthrough, then restart.'],
+    failed: ['Check failed', 'red', 'The compatibility test failed. Check the GPU driver and container settings.'],
+    timeout: ['Timed out', 'red', 'The GPU check exceeded 45 seconds. Check the driver and restart the container.'],
 };
+
+export function gpuStatus(data) {
+    const gpu = data?.gpu || {};
+    const probe = Object.hasOwn(gpuMessages, gpu.state) ? gpu.state : 'unknown';
+    const state = data?.cpu_mode && probe !== 'fallback' ? 'cpu' : probe;
+    const [label, light, explanation] = gpuMessages[state];
+    const backend = gpu.backend === 'intel' ? 'Intel / Vulkan' : gpu.backend === 'amd' ? 'AMD / Vulkan' :
+        gpu.backend === 'cuda' ? 'NVIDIA / CUDA' : '';
+    const rows = [
+        ['Device', gpu.model || (probe === 'available' ? 'NVIDIA GPU' :
+            probe === 'vulkan' ? 'Vulkan GPU' : ['unavailable', 'fallback'].includes(probe) ? 'None detected' : 'Not confirmed')],
+        ['Backend', backend || (probe === 'cpu' ? 'CPU only' : 'Pending')],
+    ];
+    if (gpu.memory_mib) rows.push(['VRAM', (gpu.memory_mib / 1024).toFixed(1) + ' GiB']);
+    rows.push(['Startup check', gpuMessages[probe][0]]);
+    if (probe === 'available' || probe === 'vulkan')
+        rows.push(['Engine', probe === 'available' ? 'Faster Whisper' : 'Whisper.cpp']);
+    return {state, label, light, explanation, rows};
+}
 
 export function setupStatus(toolbar, UI) {
     const gpu = document.createElement('details');
     gpu.className = 'buzz-gpu';
     const summary = document.createElement('summary');
     const description = document.createElement('p');
-    gpu.append(summary, description);
+    const labelText = document.createElement('span');
+    summary.append('GPU acceleration ', labelText);
+    const panel = document.createElement('div');
+    const list = document.createElement('dl');
+    panel.append(list, description);
+    gpu.append(summary, panel);
+    document.addEventListener('pointerdown', event => {
+        if (gpu.open && !gpu.contains(event.target)) gpu.open = false;
+    });
+    document.addEventListener('keydown', event => {
+        if (gpu.open && event.key === 'Escape') {
+            gpu.open = false;
+            summary.focus();
+        }
+    });
+    let previousGPU;
     toolbar.querySelector('nav').before(gpu);
     const diagnostics = document.createElement('button');
     diagnostics.type = 'button';
@@ -38,12 +72,25 @@ export function setupStatus(toolbar, UI) {
     function render() {
         const fresh = latest && Date.now() - lastSuccess < 15000 && Date.now() - lastAdvance < 20000;
         const ready = fresh && latest.desktop === 'ready' && UI.connected;
-        const state = fresh ? (latest.gpu?.state === 'fallback' ? 'fallback' :
-            latest.cpu_mode ? 'cpu' : latest.gpu?.state) : 'unknown';
-        const [label, explanation] = gpuMessages[state] || gpuMessages.unknown;
-        summary.textContent = label;
-        description.textContent = explanation;
-        gpu.dataset.state = state;
+        const status = gpuStatus(fresh ? latest : null);
+        const {state, label, light, explanation, rows} = status;
+        const signature = JSON.stringify(status);
+        if (signature !== previousGPU) {
+            previousGPU = signature;
+            gpu.dataset.state = state;
+            gpu.dataset.light = light;
+            labelText.textContent = label;
+            summary.setAttribute('aria-label', 'GPU acceleration: ' + label);
+            description.textContent = explanation;
+            list.replaceChildren();
+            for (const [term, value] of rows) {
+                const dt = document.createElement('dt');
+                const dd = document.createElement('dd');
+                dt.textContent = term;
+                dd.textContent = value;
+                list.append(dt, dd);
+            }
+        }
         toolbar.dispatchEvent(new CustomEvent('buzz-status', {
             detail: {data: fresh ? latest : null, ready: Boolean(ready), explanation},
         }));

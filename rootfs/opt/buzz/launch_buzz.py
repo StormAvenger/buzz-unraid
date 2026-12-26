@@ -21,9 +21,12 @@ def configure(env, directory=Path("/usr/share/vulkan/icd.d")):
             summary = subprocess.check_output(
                 ["vulkaninfo", "--summary"], env=env, timeout=15,
                 stderr=subprocess.DEVNULL, text=True, errors="replace")
-            if re.search(r"deviceType.*(DISCRETE|INTEGRATED)_GPU", summary):
+            for block in re.split(r"(?m)^\s*GPU\d+\s*:", summary):
+                if not re.search(r"deviceType.*(DISCRETE|INTEGRATED)_GPU", block):
+                    continue
+                model = re.search(r"(?m)^\s*deviceName[ \t]*=[ \t]*(.+)$", block)
                 print(f"[Buzz] {vendor} Vulkan device detected. Select Whisper.cpp for files.")
-                return
+                return model[1].strip()[:96] if model else ""
         except (OSError, subprocess.SubprocessError):
             pass
     env["BUZZ_FORCE_CPU"] = "true"
@@ -32,9 +35,10 @@ def configure(env, directory=Path("/usr/share/vulkan/icd.d")):
 
 
 if __name__ == "__main__":
-    configure(os.environ)
+    model = configure(os.environ)
     os.environ["BUZZ_PROBE_STATE"] = "fallback" if os.getenv("BUZZ_VULKAN_FALLBACK") == "1" else (
         "vulkan" if os.getenv("BUZZ_FORCE_CPU", "false") == "false" else "cpu")
-    subprocess.Popen([sys.executable, "/opt/buzz/buzz_observability.py", str(os.getpid())])
+    subprocess.Popen([sys.executable, "/opt/buzz/buzz_observability.py", str(os.getpid())],
+                     env=dict(os.environ, BUZZ_PROBE_MODEL=model or ""))
     sys.stdout.flush()
     os.execv(sys.executable, [sys.executable, "-m", "buzz"])
