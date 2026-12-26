@@ -1,5 +1,11 @@
 # Update posts
 
+## Publishing an Early Access beta
+
+To request a beta, include a new version heading and reviewed notes in `docs/BETA.md` in the PR. Use one merge commit or squash commit per request. Ordinary merges leave this file alone. The first line is the tag prefixed by a Markdown heading marker, for example `# v0.2.0-beta.4`. Never reuse an older version.
+
+After main passes the container checks, approve the `release` environment in **Check container**. If dependencies changed, finish their protected publication first. The reusable publisher checks the current main revision, creates a prerelease after the scans, and publishes the version and `beta` in the same workflow. It checks anonymous access and updates the notes with the digest. A failed verification requires investigation even if the registry already changed. A newer main revision requires a fresh release request. Stable releases remain manual.
+
 Every public post about a change starts with the same three-line header, so anyone can tell at a glance what changed and whether they need to act. Technical detail goes below it, for the people who want it.
 
 This applies to: release notes, changelog version entries, pull request descriptions, and issue replies that announce a fix or give a status update.

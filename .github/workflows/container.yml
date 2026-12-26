@@ -8,14 +8,25 @@ permissions:
   contents: read
 jobs:
   linux-build-and-browser:
+    outputs:
+      beta: ${{ steps.candidate.outputs.beta }}
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 2
+      - name: Identify reviewed beta request
+        id: candidate
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: |
+          if git diff --name-only HEAD^ HEAD -- docs/BETA.md | grep -Fxq docs/BETA.md; then
+            python3 scripts/beta.py >> "$GITHUB_OUTPUT"
+          fi
       - name: Check source
         run: |
+          python3 scripts/beta.py
           python3 scripts/check-public-files.py
           python3 -m unittest discover -s tests -v
           node --test tests/test_status.mjs
@@ -67,3 +78,13 @@ jobs:
           name: smoke-test-logs
           path: /tmp/buzz-smoke-*.log
           if-no-files-found: ignore
+  publish-beta:
+    needs: linux-build-and-browser
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.linux-build-and-browser.outputs.beta != ''
+    permissions:
+      contents: write
+      packages: write
+    uses: ./.github/workflows/publish-image.yml
+    with:
+      version: ${{ needs.linux-build-and-browser.outputs.beta }}
+      publish: true
