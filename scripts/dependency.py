@@ -253,7 +253,7 @@ def main():
     build_parser = commands.add_parser('build')
     build_parser.add_argument('--bootstrap', action='store_true', help='Allow a local unpublished dependency build in CI/development only')
     build_parser.add_argument('--image', default='buzz-unraid:ci')
-    build_parser.add_argument('--version', default='0.2.0-beta.2')
+    build_parser.add_argument('--version', default='0.5.0-rc.1')
     build_parser.add_argument('--revision', default='unknown')
     build_parser.add_argument('--output', default='release-output/dependency-reference.json')
     link = commands.add_parser('link')

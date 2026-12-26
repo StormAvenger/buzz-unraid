@@ -16,7 +16,7 @@ class Profiles(unittest.TestCase):
         beta = ET.parse(ROOT / "scripts/early-access.xml.in").getroot()
         self.assertNotEqual(stable.findtext("Name"), beta.findtext("Name"))
         self.assertEqual(stable.findtext("Repository").split(":")[-1], "latest")
-        self.assertRegex(beta.findtext("Repository"), r":\d+\.\d+\.\d+-beta\.\d+$")
+        self.assertRegex(beta.findtext("Repository"), r":\d+\.\d+\.\d+-(?:beta|rc)\.\d+$")
         self.assertFalse(beta.findtext("TemplateURL"))
         def defaults(root):
             return {e.get("Default") for e in root.findall("Config")
@@ -32,10 +32,10 @@ class Profiles(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     bundle(version, target)
             self.assertFalse(target.exists())
-            bundle("0.2.0-beta.2", target)
+            bundle("0.5.0-rc.1", target)
             with zipfile.ZipFile(target) as data:
                 self.assertIsNone(data.testzip())
-                image = "ghcr.io/stormavenger/buzz-unraid:0.2.0-beta.2"
+                image = "ghcr.io/stormavenger/buzz-unraid:0.5.0-rc.1"
                 self.assertEqual(data.read("IMAGE.txt").decode().strip(), image)
                 names = [n for n in data.namelist() if n.endswith(".xml")]
                 self.assertEqual(len(names), 4)

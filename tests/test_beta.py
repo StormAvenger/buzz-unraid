@@ -14,11 +14,13 @@ spec.loader.exec_module(beta)
 
 
 class BetaTests(unittest.TestCase):
-    def test_beta_only(self):
+    def test_prereleases_only(self):
         notes = (ROOT / "docs/BETA.md").read_text(encoding="utf8")
         version, body = beta.candidate(notes)
-        self.assertIn("-beta.", version)
-        for value in ["1.0.0", "1.0.0-rc.1", "latest", "1.0.0-beta.2 extra", "1.0.0-beta.0"]:
+        self.assertRegex(version, r"-(beta|rc)\.")
+        for value in ["0.5.0-rc.1", "0.2.0-beta.4"]:
+            self.assertEqual(beta.candidate("# v" + value + "\n" + body)[0], value)
+        for value in ["1.0.0", "1.0.0-rc.0", "latest", "1.0.0-beta.2 extra", "1.0.0-beta.0"]:
             with self.assertRaises(ValueError):
                 beta.candidate("# v" + value + "\n" + body)
 

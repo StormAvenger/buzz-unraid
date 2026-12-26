@@ -13,9 +13,9 @@ from urllib.request import Request, urlopen
 
 def candidate(text):
     title, _, body = text.partition("\n")
-    match = re.fullmatch(r"# v((?:[0-9]+\.){2}[0-9]+-beta\.[1-9][0-9]*)", title)
+    match = re.fullmatch(r"# v((?:[0-9]+\.){2}[0-9]+-(?:beta|rc)\.[1-9][0-9]*)", title)
     if not match or len(match[1]) > 128 or not body.strip().startswith("**In short:**"):
-        raise ValueError("Expected a beta version and reviewed release notes")
+        raise ValueError("Expected a beta or RC version and reviewed release notes")
     for heading in ("**Type:**", "**Should you update?**", "## What's new", "## Upgrade notes", "## Known limitations"):
         if heading not in body:
             raise ValueError("Missing release section " + heading)

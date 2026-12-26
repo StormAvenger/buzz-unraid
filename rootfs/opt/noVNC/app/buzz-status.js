@@ -3,7 +3,8 @@
 const gpuMessages = {
     available: ['Available', 'green', 'CUDA compute and Faster Whisper checks passed. Each job uses the engine selected in Buzz.'],
     vulkan: ['Detected', 'yellow', 'Choose Whisper.cpp for files. GPU transcription has not been verified.'],
-    checking: ['Checking', 'yellow', 'Testing GPU compatibility at startup.'],
+    checking: ['Checking', 'yellow', 'The GPU check waits for the desktop and queue to be idle.'],
+    disabled: ['Check off', 'yellow', 'Startup CUDA testing is disabled. This does not disable GPU transcription.'],
     cpu: ['CPU mode', 'yellow', 'CPU mode is selected. Check Force CPU in Buzz and the container settings.'],
     unknown: ['Unknown', 'yellow', 'Waiting for fresh container status.'],
     fallback: ['CPU fallback', 'red', 'Vulkan unavailable. Check the render device and SUP_GROUP_IDS, then restart.'],

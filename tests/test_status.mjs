@@ -9,7 +9,7 @@ test('GPU indicator distinguishes compatibility from detection, fallback and CPU
     assert.ok(gpuStatus({gpu}).rows.some(row => row[1] === '8.0 GiB'));
     assert.equal(gpuStatus({gpu, cpu_mode:true}).light, 'yellow');
     assert.equal(gpuStatus(null).light, 'yellow');
-    for (const state of ['checking','cpu','vulkan','unknown','constructor'])
+    for (const state of ['checking','disabled','cpu','vulkan','unknown','constructor'])
         assert.equal(gpuStatus({gpu:{state}}).light, 'yellow');
     for (const state of ['fallback','unavailable','failed','timeout'])
         assert.equal(gpuStatus({gpu:{state}}).light, 'red');

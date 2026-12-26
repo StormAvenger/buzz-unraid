@@ -64,6 +64,11 @@ setTimeout(async () => {
     const control = id => lib.querySelector('[data-id="' + id + '"]');
     check(lib.open && control('list').children.length === 3, 'file browser');
     check(lib.scrollWidth <= lib.clientWidth + 1, 'file browser width');
+    const first = control('list').firstElementChild;
+    first.querySelector('input').click();
+    check(first.classList.contains('bf-selected') && control('all').indeterminate, 'single selection');
+    first.querySelector('input').click();
+    check(!first.classList.contains('bf-selected') && !control('all').indeterminate, 'clear selection');
     control('all').click();
     check(control('summary').textContent.includes('3 selected'), 'select visible');
     control('filter').value = 'media';

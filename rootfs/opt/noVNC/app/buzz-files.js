@@ -9,9 +9,12 @@ export function batchMessage({done, errors}, items) {
         items[e.index].name + ' \u00b7 ' + e.message).join(' / ');
 }
 
+const fileOrder = new Intl.Collator(undefined, {numeric: true, sensitivity: 'base'});
+const fileDate = new Intl.DateTimeFormat();
+
 export function fileRows(rows, query, filter, order) {
     const text = query.trim().toLowerCase();
-    const compare = new Intl.Collator(undefined, {numeric: true, sensitivity: 'base'});
+    const compare = fileOrder;
     return rows.filter(r => r.name.toLowerCase().includes(text) &&
         (!filter || (filter === 'media' ? r.media : filter === 'folder' ? r.folder : r.ext === filter)))
         .sort((a, b) => Number(b.folder) - Number(a.folder) ||
@@ -131,7 +134,7 @@ export function setupFiles(toolbar, transfer) {
         }
     }
 
-    function update() {
+    function update(singleRow = null) {
         const items = selection(), single = items.length === 1, files = items.every(r => !r.folder);
         el('summary').textContent = items.length ? details(items) : visible.length + ' of ' + rows.length;
         el('all').checked = items.length > 0 && items.length === visible.length;
@@ -150,10 +153,12 @@ export function setupFiles(toolbar, transfer) {
             (clipboard.op === 'move' && clipboard.path[0] !== path[0]);
         if (clipboard) el('pending').textContent = (clipboard.op === 'move' ? 'Move ' : 'Copy ') +
             clipboard.items.length + ' · Choose a destination folder';
-        for (const [i, row] of Array.from(el('list').children).entries()) {
-            if (!visible[i]) break;
+        const lines = el('list').children;
+        const stop = singleRow === null ? lines.length : singleRow + 1;
+        for (let i = singleRow ?? 0; i < stop; i++) {
+            const row = lines[i];
             const selected = keys.has(visible[i].key);
-            row.querySelector('input').checked = selected;
+            row.firstElementChild.checked = selected;
             row.classList.toggle('bf-selected', selected);
         }
     }
@@ -167,16 +172,18 @@ export function setupFiles(toolbar, transfer) {
         if (!visible.length) list.textContent = rows.length ? 'No matches. Try another search or file type.' :
             trash ? 'No deleted items in this folder.' : 'This folder is empty.';
         const group = document.createDocumentFragment();
-        for (const row of visible) {
+        for (const [index, row] of visible.entries()) {
             const line = document.createElement('div');
             line.className = 'bf-row';
             const box = document.createElement('input');
             box.type = 'checkbox';
             box.setAttribute('aria-label', 'Select ' + row.name);
             function choose(event, checked) {
-                keys = fileSelection(visible, keys, anchor, row.key, event.shiftKey, checked);
+                if (event.shiftKey) keys = fileSelection(visible, keys, anchor, row.key, true, checked);
+                else if (checked) keys.add(row.key);
+                else keys.delete(row.key);
                 if (!event.shiftKey || anchor === null) anchor = row.key;
-                update();
+                update(event.shiftKey ? null : index);
             }
             box.onclick = event => choose(event, box.checked);
             const name = button(row.name, event => {
@@ -192,7 +199,7 @@ export function setupFiles(toolbar, transfer) {
             const info = document.createElement('span');
             info.className = 'bf-info';
             info.textContent = (row.folder ? '' : fileSize(row.size) + ' · ') +
-                new Date(row.modified * 1000).toLocaleDateString();
+                (Math.abs(row.modified) <= 8640000000000 ? fileDate.format(row.modified * 1000) : 'Unknown date');
             if (!trash && !readonly()) {
                 line.draggable = true;
                 line.ondragstart = e => {

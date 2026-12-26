@@ -10,13 +10,22 @@ import time
 
 # Docker supplies /dev/shm as tmpfs: frequent heartbeats stay off docker.img.
 STATE = Path('/dev/shm/buzz-status')
-GPU_CODES = {'fallback', 'vulkan', 'checking', 'available', 'unavailable', 'failed', 'timeout', 'cpu'}
 
 
 def write_json(path, value):
     temporary = path.with_suffix(f'.{os.getpid()}.tmp')
-    temporary.write_text(json.dumps(value))
-    temporary.replace(path)
+    try:
+        temporary.write_text(json.dumps(value))
+        temporary.replace(path)
+    except OSError:
+        # A full shared-memory mount must not abort a Qt timer or the monitor.
+        # Leave the old timestamp intact so health checks still fail closed.
+        try:
+            temporary.unlink(missing_ok=True)
+        except OSError:
+            pass
+        return False
+    return True
 
 
 def install_readiness(application, window):
@@ -85,30 +94,93 @@ def gpu_probe():
     return gpu
 
 
+def stop_probe(process):
+    if process.poll() is None:
+        process.kill()
+    try:
+        process.communicate(timeout=1)
+    except subprocess.TimeoutExpired:
+        # Even SIGKILL can be delayed by a blocked driver. Keep serving status.
+        if process.stdout:
+            process.stdout.close()
+
+
 def finish_probe(process, started, now):
     if process.poll() is None:
         if now - started < 45:
             return None
-        process.kill()
-        process.communicate()
+        stop_probe(process)
         return {'state': 'timeout'}
-    output, _ = process.communicate()
+    try:
+        output, _ = process.communicate(timeout=1)
+    except subprocess.TimeoutExpired:
+        stop_probe(process)
+        return {'state': 'timeout'}
     try:
         data = json.loads(output) if process.returncode == 0 else {}
-        code = data.get('state')
-        if code not in ('available', 'unavailable', 'failed', 'vulkan', 'cpu', 'fallback'):
-            return {'state': 'failed'}
-        gpu = {'state': code}
-        model = data.get('model')
-        if code in ('available', 'failed', 'vulkan') and isinstance(model, str) and re.fullmatch(
-                r'(?:NVIDIA|GeForce|Tesla|Quadro|AMD|Radeon|Intel|Mesa Intel)[ A-Za-z0-9()+.,_-]{1,86}', model):
-            gpu['model'] = model
-        memory = data.get('memory_mib')
-        if code in ('available', 'failed') and type(memory) is int and 0 < memory <= 1048576:
-            gpu['memory_mib'] = memory
-        return gpu
-    except (ValueError, AttributeError):
+    except ValueError:
         return {'state': 'failed'}
+    return display_gpu(data)
+
+
+def display_gpu(data):
+    code = data.get('state') if isinstance(data, dict) else None
+    if code not in ('available', 'unavailable', 'failed', 'vulkan', 'cpu', 'fallback'):
+        return {'state': 'failed'}
+    gpu = {'state': code}
+    model = data.get('model')
+    if code in ('available', 'failed', 'vulkan') and isinstance(model, str) and re.fullmatch(
+            r'(?:NVIDIA|GeForce|Tesla|Quadro|AMD|Radeon|Intel|Mesa Intel)[ A-Za-z0-9()+.,_-]{1,86}', model):
+        gpu['model'] = model
+    memory = data.get('memory_mib')
+    if code in ('available', 'failed') and type(memory) is int and 0 < memory <= 1048576:
+        gpu['memory_mib'] = memory
+    return gpu
+
+
+class StartupProbe:
+    """At most one CUDA child, after the desktop has been idle for two ticks."""
+    def __init__(self):
+        self.process = None
+        self.idle_since = None
+        self.result = None
+        vendor = os.getenv('BUZZ_VULKAN')
+        self.backend = vendor if vendor in ('intel', 'amd') else 'cuda'
+        if self.backend != 'cuda' or os.getenv('BUZZ_FORCE_CPU', 'false').lower() == 'true':
+            self.result = display_gpu(gpu_probe())
+        elif os.getenv('BUZZ_CUDA_PROBE', 'on').lower() == 'off':
+            self.result = {'state': 'disabled'}
+
+    def update(self, now, ready, jobs):
+        if self.result is None and self.process is None:
+            if not ready or jobs['phase'] != 'idle' or jobs['queued']:
+                self.idle_since = None
+                return {'state': 'checking'}
+            if self.idle_since is None:
+                self.idle_since = now
+            if now - self.idle_since < 4:
+                return {'state': 'checking'}
+            self.started = now
+            try:
+                self.process = subprocess.Popen(
+                    [sys.executable, __file__, '--probe'], stdout=subprocess.PIPE,
+                    stderr=subprocess.DEVNULL, env=dict(os.environ, OMP_NUM_THREADS='1',
+                        OPENBLAS_NUM_THREADS='1', MKL_NUM_THREADS='1'))
+            except OSError:
+                self.result = {'state': 'failed'}
+        if self.process is not None:
+            self.result = finish_probe(self.process, self.started, now)
+            if self.result is not None:
+                self.process = None
+        if self.result is None:
+            return {'state': 'checking'}
+        if self.result['state'] != 'cpu':
+            self.result['backend'] = self.backend
+        return self.result
+
+    def close(self):
+        if self.process is not None:
+            stop_probe(self.process)
 
 
 def monitor(pid):
@@ -123,9 +195,8 @@ def monitor(pid):
     version = Path('/usr/share/buzz-container/VERSION').read_text().strip()
     version = version if re.fullmatch(r'[0-9A-Za-z.+-]{1,48}', version) else 'unknown'
     started = time.monotonic()
+    probe = StartupProbe()
     gpu = {'state': 'checking'}
-    process = subprocess.Popen([sys.executable, __file__, '--probe'],
-                               stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
     events = []
     previous = None
     try:
@@ -137,13 +208,9 @@ def monitor(pid):
             state = 'ready' if ready else ('starting' if elapsed < 120 else 'delayed')
             if not alive:
                 state = 'stopped'
-            if gpu['state'] == 'checking':
-                result = finish_probe(process, started, time.monotonic())
-                if result:
-                    gpu = result
-                    vendor = os.getenv('BUZZ_VULKAN')
-                    if gpu['state'] != 'cpu':
-                        gpu['backend'] = vendor if vendor in ('intel', 'amd') else 'cuda'
+            jobs = public_jobs(beat.get('jobs'))
+            if alive:
+                gpu = probe.update(time.monotonic(), ready, jobs)
             current = (state, gpu['state'], cpu_mode)
             if current != previous:
                 events.append({'seconds': elapsed, 'desktop': state,
@@ -154,15 +221,13 @@ def monitor(pid):
                 'schema': 1, 'image_version': version, 'buzz_version': '1.4.5',
                 'desktop': state, 'gpu': gpu, 'cpu_mode': cpu_mode,
                 'uptime_seconds': elapsed, 'updated_at': int(time.time()),
-                'events': events, 'jobs': public_jobs(beat.get('jobs')), 'storage': storage.copy(),
+                'events': events, 'jobs': jobs, 'storage': storage.copy(),
             })
             if not alive:
                 return
             time.sleep(2)
     finally:
-        if process.poll() is None:
-            process.kill()
-        process.communicate()
+        probe.close()
 
 
 if __name__ == '__main__':

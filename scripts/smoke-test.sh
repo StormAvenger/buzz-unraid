@@ -18,12 +18,23 @@ docker create --name "$buzz_name" --platform linux/amd64 \
     -v /config -v /uploads -v /output \
     -e BUZZ_FORCE_CPU=true "$buzz_image" >/dev/null
 buzz_created=1
+wait_healthy() {
+    buzz_attempt=0
+    while [ "$buzz_attempt" -lt 60 ]; do
+        if [ "$(docker inspect --format '{{.State.Health.Status}}' "$buzz_name")" = healthy ]; then
+            return 0
+        fi
+        [ "$(docker inspect --format '{{.State.Running}}' "$buzz_name")" = true ] || break
+        buzz_attempt=$((buzz_attempt + 1))
+        sleep 5
+    done
+    docker logs --tail 100 "$buzz_name"
+    printf '%s\n' 'FAIL: Buzz did not become healthy' >&2
+    exit 1
+}
 docker start "$buzz_name" >/dev/null
-buzz_attempt=0
-while [ "$buzz_attempt" -lt 60 ]; do
-    buzz_status=$(docker inspect --format '{{.State.Health.Status}}' "$buzz_name")
-    if [ "$buzz_status" = healthy ]; then
-        docker exec "$buzz_name" python -c '
+wait_healthy
+docker exec "$buzz_name" python -c '
 import json
 from pathlib import Path
 from urllib.request import urlopen
@@ -78,25 +89,24 @@ assert "type pulse" in Path("/etc/asound.conf").read_text()
 with urlopen("https://127.0.0.1:5801/", context=ssl._create_unverified_context()) as response:
     assert b"buzz-startup" in response.read()
 '
-        docker exec --user 99:100 "$buzz_name" python /opt/buzz/check-install.py
-        docker exec --user 99:100 "$buzz_name" python -c \
-            'from pathlib import Path; [ (Path(p)/"smoke.txt").write_text("persistent") for p in ("/config", "/uploads", "/output") ]'
-        docker restart "$buzz_name" >/dev/null
-        # Verify the mounted files survive a restart.
-        docker exec "$buzz_name" python -c \
-            'from pathlib import Path; assert all((Path(p)/"smoke.txt").read_text() == "persistent" for p in ("/config", "/uploads", "/output"))'
-        printf '%s\n' 'PASS: browser readiness, Buzz startup, user writes and restart persistence'
-        cleanup
-        buzz_created=0
-        sh "$(dirname "$0")/smoke-microphone.sh" "$buzz_image"
-        exit 0
-    fi
-    if [ "$(docker inspect --format '{{.State.Running}}' "$buzz_name")" != true ]; then
-        break
-    fi
-    buzz_attempt=$((buzz_attempt + 1))
-    sleep 5
-done
-docker logs --tail 100 "$buzz_name"
-printf '%s\n' 'FAIL: Buzz did not become healthy' >&2
-exit 1
+docker exec --user 99:100 "$buzz_name" python /opt/buzz/check-install.py
+docker exec --user 99:100 "$buzz_name" python -c \
+    'from pathlib import Path; [ (Path(p)/"smoke.txt").write_text("persistent") for p in ("/config", "/uploads", "/output") ]'
+docker exec -i --user 99:100 "$buzz_name" python - < "$(dirname "$0")/check-warm-start.py"
+docker restart "$buzz_name" >/dev/null
+wait_healthy
+docker exec "$buzz_name" python -c '
+import json
+from urllib.request import urlopen
+with urlopen("http://127.0.0.1:5800/buzz-status.json", timeout=5) as response:
+    report = json.load(response)
+assert report["desktop"] == "ready" and report["gpu"]["state"] == "cpu"
+'
+[ "$(docker inspect --format '{{.State.OOMKilled}}' "$buzz_name")" = false ]
+# Verify the mounted files survive a restart.
+docker exec "$buzz_name" python -c \
+    'from pathlib import Path; assert all((Path(p)/"smoke.txt").read_text() == "persistent" for p in ("/config", "/uploads", "/output"))'
+printf '%s\n' 'PASS: browser readiness, Buzz startup, user writes and restart persistence'
+cleanup
+buzz_created=0
+sh "$(dirname "$0")/smoke-microphone.sh" "$buzz_image"

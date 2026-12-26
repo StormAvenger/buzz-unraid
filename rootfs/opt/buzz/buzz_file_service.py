@@ -30,6 +30,9 @@ def same_origin(headers):
 
 
 class Handler(BaseHTTPRequestHandler):
+    # The service is serial. A stalled socket must not block every later request.
+    timeout = 30
+
     def log_message(self, *args):
         pass
 
@@ -63,7 +66,10 @@ class Handler(BaseHTTPRequestHandler):
             length = int(self.headers.get("Content-Length", "-1"))
             if not 1 <= length <= 131072:
                 raise Invalid("Request too large. Select fewer items.")
-            request = json.loads(self.rfile.read(length))
+            payload = self.rfile.read(length)
+            if len(payload) != length:
+                raise Invalid("Incomplete file request.")
+            request = json.loads(payload)
             if not isinstance(request, dict):
                 raise Invalid("Invalid request.")
             result = self.server.workspace.execute(request)
