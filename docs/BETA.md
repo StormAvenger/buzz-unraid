@@ -1,19 +1,19 @@
-# v0.2.0-beta.4
+# v0.5.0-rc.1
 
-**In short:** Open the GPU acceleration light to see what Buzz detected.
-**Type:** ✨ Feature
-**Should you update?** Only if you use Early Access. Wait for image publication to finish.
+**In short:** Lighter startup, more resilient status checks and faster file selection.
+**Type:** 🐛 Bug fix · ⚡ Performance · 🔧 Maintenance
+**Should you update?** Only if you can test Early Access with backups. Wait for image publication to finish.
 
 ---
 
 ## What's new
 
-The toolbar shows a light and a text label. Open it for the detected model, backend, compatible engine, CUDA memory when available and troubleshooting guidance. Downloaded diagnostics omit the model and memory.
+The CUDA test waits for an idle desktop and runs with limited CPU threads. CPU and Vulkan modes skip the extra test process. Buzz initializes preferences in the desktop process instead of loading models in a separate helper. Temporary status write errors can recover. File requests have a socket inactivity timeout and individual selections update only the affected row.
 
 ## Upgrade notes
 
-Back up your settings and keep the existing beta tag, ports and mounts. No GPU configuration changes are required.
+This release candidate uses the beta channel. Keep your previous image and matching appdata backup. Test in a disposable container first. Set BUZZ_CUDA_PROBE=off to skip the startup CUDA check without changing your inference settings. To isolate CPU behavior, use the CPU profile with BUZZ_FORCE_CPU=true and no GPU mapping.
 
 ## Known limitations
 
-The startup check covers the configured backend and one device. Green means CUDA compatibility checks passed. Yellow covers an unverified Vulkan device, CPU mode, checking or stale status. Red indicates failure or fallback. This is not a live utilization meter. Intel and AMD inference still needs hardware testing.
+CPU smoke tests cover health after restart and persistence. They cannot establish hardware stability, GPU driver reliability or sustained inference performance. A yellow disabled check does not mean GPU acceleration is off. No change to microphone settings.

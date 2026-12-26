@@ -52,7 +52,7 @@ with tempfile.TemporaryDirectory(prefix="buzz-install-check-") as directory:
     tracking.finish()
     from buzz.widgets.application import Application
     from PyQt6.QtCore import QSettings
-    import runpy
+    from buzz_preferences import seed
 
     assert torch.version.cuda == "12.6", f"Wrong CUDA build: {torch.__version__}"
     assert torch.__version__ == "2.10.0+cu126"
@@ -77,9 +77,7 @@ with tempfile.TemporaryDirectory(prefix="buzz-install-check-") as directory:
     assert not buzz_observability.ui_ready(os.getpid(), buzz_observability.STATE)[0]
     QTest.qWait(2200)
     assert buzz_observability.ui_ready(os.getpid(), buzz_observability.STATE)[0], 'Qt readiness heartbeat missing'
-    seed = runpy.run_path("/opt/buzz/first-run.py")["seed"]
     settings = QSettings("Buzz", "")
-    seed(settings)
     assert settings.value("file-transcriber/last-import-folder") == "/uploads"
     assert settings.value("file_transcriber/output_formats") == ["txt", "srt", "vtt"]
     settings.setValue("file-transcriber/last-import-folder", "/custom-input")

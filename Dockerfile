@@ -3,7 +3,7 @@
 # Publication supplies an approved dependency image pinned by digest.
 ARG DEPS_IMAGE
 FROM ${DEPS_IMAGE} AS runtime
-ARG IMAGE_VERSION=0.2.0-beta.2
+ARG IMAGE_VERSION=0.5.0-rc.1
 ARG SOURCE_REVISION=unknown
 ARG DEPENDENCY_KEY
 ARG DEPENDENCY_SOURCES

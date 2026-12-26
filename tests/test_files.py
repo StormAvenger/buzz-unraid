@@ -226,15 +226,19 @@ class FileTests(unittest.TestCase):
         self.assertFalse(same_origin({**headers, "Sec-Fetch-Site": "cross-site"}))
 
     def test_http_handler_with_memory_transport(self):
-        def post(origin, data):
+        def post(origin, data, missing=0):
             body = json.dumps(data).encode()
             req = (f"POST /buzz-files HTTP/1.0\r\nHost: local.test\r\nOrigin: {origin}\r\n"
-                   f"X-Buzz-Files: 1\r\nContent-Type: application/json\r\nContent-Length: {len(body)}\r\n\r\n")
+                   f"X-Buzz-Files: 1\r\nContent-Type: application/json\r\nContent-Length: {len(body)+missing}\r\n\r\n")
             out = bytearray()
-            client = SimpleNamespace(makefile=lambda *_: io.BytesIO(req.encode() + body), sendall=out.extend)
+            client = SimpleNamespace(makefile=lambda *_: io.BytesIO(req.encode() + body), sendall=out.extend,
+                                     settimeout=lambda value: self.assertEqual(value, 30))
             Handler(client, "", SimpleNamespace(workspace=self.files))
             return bytes(out)
         request = {"op": "list", "path": ["uploads"]}
+        self.assertIn(b"400 Bad Request", post("https://local.test",
+                      dict(request, op="mkdir", name="partial"), missing=1))
+        self.assertFalse((self.here / "partial").exists())
         self.assertIn(b"403 Forbidden", post("https://other.test", request))
         result = post("https://local.test", request)
         self.assertIn(b"Cache-Control: no-store", result)
