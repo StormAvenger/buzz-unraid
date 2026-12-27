@@ -2,8 +2,17 @@
 # SPDX-License-Identifier: MIT
 # Publication supplies an approved dependency image pinned by digest.
 ARG DEPS_IMAGE
+# Isolated Ubuntu compiler stage. No Cargo registry or compiler in runtime.
+FROM ${DEPS_IMAGE} AS native
+USER 0:0
+RUN add-pkg rustc gcc && rustc --version
+COPY scripts/native.rs /tmp/native.rs
+RUN rustc --edition 2021 --test /tmp/native.rs -o /tmp/native-tests && /tmp/native-tests
+RUN rustc --edition 2021 -C opt-level=3 -C strip=symbols -C panic=abort /tmp/native.rs -o /tmp/buzz-native \
+    && cp /usr/share/doc/rustc/copyright /tmp/rust-copyright
+
 FROM ${DEPS_IMAGE} AS runtime
-ARG IMAGE_VERSION=0.5.0-rc.1
+ARG IMAGE_VERSION=0.5.0-rc.3
 ARG SOURCE_REVISION=unknown
 ARG DEPENDENCY_KEY
 ARG DEPENDENCY_SOURCES
@@ -17,6 +26,8 @@ LABEL org.stormavenger.buzz.dependency-key="${DEPENDENCY_KEY}" \
 COPY scripts/patch-buzz.py /opt/buzz/patch-buzz.py
 RUN PYTHONDONTWRITEBYTECODE=1 /opt/venv/bin/python /opt/buzz/patch-buzz.py /opt/venv/lib/python3.12/site-packages
 COPY rootfs/ /
+COPY --from=native /tmp/buzz-native /opt/buzz/buzz-native
+COPY --from=native /tmp/rust-copyright /usr/share/buzz-container/licenses/rust-copyright
 COPY scripts/patch-web-ui.py /opt/buzz/patch-web-ui.py
 RUN /opt/venv/bin/python /opt/buzz/patch-web-ui.py
 COPY requirements/cu126/*.lock /usr/share/buzz-container/
@@ -55,7 +66,7 @@ ENV PATH="/opt/venv/bin:${PATH}" \
     QT_X11_NO_MITSHM=1 QT_OPENGL=software PYTHONUNBUFFERED=1
 EXPOSE 5800 5801
 HEALTHCHECK --interval=30s --timeout=10s --start-period=120s --retries=3 \
-    CMD ["/opt/venv/bin/python", "/opt/buzz/healthcheck.py"]
+    CMD ["/opt/buzz/buzz-native", "health"]
 # Applies BUZZ_MICROPHONE (default on) before the base init (/init) reads its settings.
 CMD ["/opt/buzz/start.sh"]
 # The GUI base supplies the entrypoint and runs /startapp.sh as USER_ID:GROUP_ID.

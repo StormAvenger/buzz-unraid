@@ -6,6 +6,9 @@ import os
 from pathlib import Path
 import sys
 import tempfile
+import shutil
+import socket
+import subprocess
 from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
@@ -13,11 +16,57 @@ import zipfile
 from concurrent.futures import Future
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "rootfs/opt/buzz"))
-from buzz_files import Workspace, Invalid, component
+from buzz_files import transfer, Workspace, Invalid, component
 from buzz_file_service import Handler, Reviews, permitted, same_origin
 
 
 class FileTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.build = tempfile.TemporaryDirectory()
+        cls.addClassCleanup(cls.build.cleanup)
+        cls.helper = str(Path(cls.build.name) / "buzz-native")
+        if sys.platform == "linux" and shutil.which("rustc"):
+            subprocess.run(["rustc", "--edition", "2021", str(Path(__file__).resolve().parents[1]
+                            / "scripts/native.rs"), "-o", cls.helper], check=True)
+
+    def receive(self, stream):
+        out = io.BytesIO()
+        with stream, patch("buzz_download.HELPER", self.helper):
+            stream.send(out)
+            self.assertEqual(stream.size, out.tell())
+        return out.getvalue()
+
+    def test_socket_download(self):
+        sender, receiver = socket.socketpair()
+        with sender, receiver, self.call("download", self.rows()[1:]) as stream:
+            with sender.makefile("wb") as out:
+                out.write(b"headers")
+                stream.send(out, sender)
+            sender.shutdown(socket.SHUT_WR)
+            with receiver.makefile("rb") as data:
+                self.assertEqual(data.read(), b"headerssound")
+
+    def test_partial_native_copy_then_fallback(self):
+        payload = bytes(range(256)) * 1025
+
+        def partial(src, dst, count):
+            if os.lseek(src, 0, os.SEEK_CUR):
+                raise OSError(errno.EXDEV, "cross-device")
+            return os.write(dst, os.read(src, 37))
+
+        path = self.here / "source"
+        path.write_bytes(payload)
+        with patch("os.copy_file_range", partial, create=True):
+            with path.open("rb") as src, tempfile.TemporaryFile() as out:
+                transfer(src, out, len(payload))
+                out.seek(0)
+                self.assertEqual(out.read(), payload)
+        for size in (len(payload) - 1, len(payload) + 1):
+            with path.open("rb") as src, tempfile.TemporaryFile() as out:
+                with self.assertRaises(Invalid):
+                    transfer(src, out, size)
+
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
@@ -54,7 +103,7 @@ class FileTests(unittest.TestCase):
         row = self.rows()[0]
         self.assertEqual(len(self.rows()), 3)
         with self.call("preview", [row]) as stream:
-            self.assertEqual(stream.read().decode(), "Привет")
+            self.assertEqual(self.receive(stream).decode(), "Привет")
         self.assertEqual(row["name"], "café.txt")
 
     def test_batch_move_and_folder_rename(self):
@@ -183,11 +232,12 @@ class FileTests(unittest.TestCase):
             self.call("move", self.rows(), to=["input"])
 
     def test_zip_contents_limits_and_download(self):
-        with self.call("zip", self.rows()) as stream, zipfile.ZipFile(stream) as z:
-            self.assertEqual(z.read("lecture 1.txt"), b"Notes")
-            self.assertEqual(z.read("lecture 2.wav"), b"sound")
+        if Path(self.helper).exists():
+            with zipfile.ZipFile(io.BytesIO(self.receive(self.call("zip", self.rows())))) as z:
+                self.assertEqual(z.read("lecture 1.txt"), b"Notes")
+                self.assertEqual(z.read("lecture 2.wav"), b"sound")
         with self.call("download", self.rows()[1:]) as stream:
-            self.assertEqual(stream.read(), b"sound")
+            self.assertEqual(self.receive(stream), b"sound")
         with patch("buzz_files.MAX_ZIP", 8):
             with self.assertRaises(Invalid):
                 self.call("zip", self.rows())

@@ -6,7 +6,6 @@ import json
 import os
 from pathlib import Path
 import queue
-import shutil
 import socketserver
 import threading
 
@@ -42,8 +41,7 @@ class Handler(BaseHTTPRequestHandler):
             data = json.dumps(data).encode()
             size = len(data)
         else:
-            size = data.seek(0, os.SEEK_END)
-            data.seek(0)
+            size = data.size
         try:
             self.send_response(status)
             self.send_header("Cache-Control", "no-store")
@@ -54,7 +52,7 @@ class Handler(BaseHTTPRequestHandler):
             if with_data:
                 self.wfile.write(data)
             else:
-                shutil.copyfileobj(data, self.wfile)
+                data.send(self.wfile, self.connection)
         finally:
             if not with_data:
                 data.close()

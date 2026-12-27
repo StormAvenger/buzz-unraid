@@ -39,9 +39,9 @@ Everything else is prefilled under **Show more settings**.
 1. Click **Upload** or drop audio or video onto the desktop page.
 2. Wait for confirmation. Select **Review uploads** to open Buzz in `/uploads`, select the recordings, then confirm the engine and output settings. If folder watch picked them up already, close the transfer window instead. The **+** button still remembers your chosen folder.
 3. Open **Jobs** for this session's counts and reported progress. The timer shows elapsed work. If an automatic export fails, check the Jobs warning and save again from history. Automatic files with duplicate names get a numbered suffix. Optional background tab notifications contain no filenames.
-4. Open **Results** and filter by name or format to download a TXT, SRT or VTT file. Output is also available on the mapped share.
-5. **More** offers storage checks, fullscreen, file management, help and a preview of the local diagnostic report. Deleting files is permanent. The input mount stays read-only.
-6. Choose **More / Return to main page** to close a live window after confirming. File jobs keep running.
+4. Open **Files → Results** and filter by name or format to download a TXT, SRT or VTT file. Output is also available on the mapped share.
+5. **Options** offers storage checks, fullscreen, file management, help and a preview of the local diagnostic report. Deleting files is permanent. The input mount stays read-only.
+6. Choose **Options / Return to main page** to close a live window after confirming. File jobs keep running.
 
 See [installation profiles, listener modes and testing](docs/WORKSPACE.md) for this release candidate.
 
@@ -66,7 +66,7 @@ Buzz's live recording can use the microphone of the device you're browsing from.
 2. Click **Mic off** in the top bar and allow access. Click it again to turn it off.
 3. In Buzz's live recording, keep **pulse** (or **default**) as the microphone and press **Record**.
 
-On a plain `http://` address the button reads **Mic needs HTTPS**. Set **Browser microphone** to `off` to disable forwarding. Choose dual mode to retain the second HTTPS port. Existing installations with an explicit off setting must enable it. To use the Secure web port, add a Port mapping for container port `5801`.
+On a plain `http://` address the microphone icon opens a panel that reads **Mic needs HTTPS**. Set **Browser microphone** to `off` to disable forwarding. Choose dual mode to retain the second HTTPS port. Existing installations with an explicit off setting must enable it. To use the Secure web port, add a Port mapping for container port `5801`.
 
 ## Updates & backups
 
@@ -97,7 +97,7 @@ Back up appdata before upgrading. Keep the previous image tag and its matching b
     https://raw.githubusercontent.com/StormAvenger/buzz-unraid/main/templates/buzz.xml
   ```
 
-For more information about a problem, open **More / Preview diagnostics** and review before saving.
+For more information about a problem, open **Options → Diagnostics** and review before saving.
 
 ## Security & privacy
 
@@ -136,7 +136,8 @@ Subsequent urgent saves are limited to one per ten seconds. A sudden crash may
 lose pending events or short jobs between samples. Check the Support status
 for write failures. To erase retained history, stop Buzz and remove only that file.
 
-Under More → Support, optionally include recent history, preview and save the JSON.
+In Options → Diagnostics, Download status saves a filtered snapshot immediately.
+Download with history includes recent events. Expand Preview filtered reports to inspect either format.
 Attach it manually to an issue if comfortable. No automatic uploads. Anyone with
 desktop access can see recent filtered activity, including relative timing.
 Absolute dates, file paths, recordings, transcripts, task counts, device IDs and

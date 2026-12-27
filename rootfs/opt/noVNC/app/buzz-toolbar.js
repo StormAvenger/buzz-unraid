@@ -12,20 +12,23 @@ const toolbar = document.createElement('header');
 toolbar.id = 'buzz-toolbar';
 toolbar.innerHTML = `
     <a class="buzz-brand" href="./" aria-label="Buzz home"><img src="app/buzz-icon.svg" width="32" height="32" alt=""><span>Buzz</span></a>
-    <span class="buzz-toolbar-hint">Drop a recording here</span>
     <nav aria-label="Workspace controls">
-        <button id="buzz-upload" type="button" disabled><i class="fas fa-upload" aria-hidden="true"></i>Upload</button>
+        <button title="Choose files or drop recordings onto the desktop" id="buzz-upload" type="button" disabled><i class="fas fa-upload" aria-hidden="true"></i>Upload</button>
         <button id="buzz-files" type="button" disabled aria-haspopup="dialog">Files</button>
         <button id="buzz-jobs" type="button" aria-haspopup="dialog">Jobs</button>
-        <button id="buzz-download" type="button" disabled>Results</button>
-        <button id="buzz-mic" type="button" hidden aria-pressed="false">
-            <i class="fas fa-microphone-slash" aria-hidden="true"></i><span>Mic off</span>
-        </button>
-        <button id="buzz-more" type="button" aria-haspopup="dialog">More</button>
+        <details id="buzz-audio-menu" hidden>
+            <summary aria-label="Microphone"><i class="fas fa-microphone-slash" aria-hidden="true"></i></summary>
+            <div class="buzz-audio-card">
+                <strong id="buzz-mic-state"></strong>
+                <p id="buzz-audio"></p>
+                <button type="button" id="buzz-mic" aria-pressed="false">Send audio</button>
+            </div>
+        </details>
+        <button id="buzz-more" type="button" aria-haspopup="dialog">Options</button>
     </nav>
     <dialog id="buzz-panel" aria-labelledby="buzz-heading">
         <div class="buzz-panel-head">
-            <h2 id="buzz-heading">Workspace</h2>
+            <h2 id="buzz-heading">Options</h2>
             <button id="buzz-close" type="button" aria-label="Close panel">Close</button>
         </div>
         <section id="buzz-progress">
@@ -34,7 +37,7 @@ toolbar.innerHTML = `
             <div id="buzz-stats"></div>
             <p id="buzz-warning" role="alert" hidden></p>
             <p>Counts cover this Buzz session. A finished task may still need an export. Manage individual jobs in the desktop.</p>
-            <button type="button" id="buzz-results">Browse results</button>
+            <button type="button" id="buzz-results">Open job output</button>
             <label class="buzz-notify"><input type="checkbox" id="buzz-notify"> Show new completions in the tab title</label>
         </section>
         <section id="buzz-settings">
@@ -48,19 +51,22 @@ toolbar.innerHTML = `
             </div>
             <h3>Storage</h3>
             <div id="buzz-storage"></div>
-            <h3>Browser audio</h3>
-            <p id="buzz-audio"></p>
             <details><summary>How to transcribe a file</summary>
-            <p>Upload or drop recordings. Open Files, select recordings, then choose Transcribe to review settings in Buzz. If folder watch already picked them up, close the transfer instead. Results opens the output folder.</p></details>
-            <h3>Support</h3>
+            <p>Upload or drop recordings. Open Files, select recordings, then choose Transcribe to review settings in Buzz. If folder watch already picked them up, close the transfer instead. Choose Results inside Files to download exports.</p></details>
+            <h3>Diagnostics</h3>
             <p id="buzz-version"></p>
             <p>Anyone connected shares this desktop. Keep it on a trusted network. Diagnostics exclude names, media and task counts.</p>
             <p id="buzz-history-state"></p>
-            <label><input type="checkbox" id="buzz-include-history"> Include recent activity from this and earlier sessions (up to 40 events, relative times only)</label>
-            <p>Preview before saving. Nothing is sent automatically.</p>
-            <div class="buzz-actions" id="buzz-tools"></div>
-            <pre id="buzz-report" hidden></pre>
-            <button type="button" id="buzz-save" hidden>Save report</button>
+            <p>Download a filtered JSON file directly to this browser. Nothing is sent automatically.</p>
+            <div class="buzz-actions" id="buzz-tools">
+                <button type="button" id="buzz-download-status">Download status</button>
+                <button type="button" id="buzz-download-history">Download with history</button>
+            </div>
+            <p id="buzz-history-help">History adds up to 40 recent events across sessions with relative times.</p>
+            <details id="buzz-preview"><summary>Preview filtered reports</summary>
+                <label><input type="checkbox" id="buzz-include-history"> Include history in preview</label>
+                <pre id="buzz-report"></pre>
+            </details>
         </section>
     </dialog>
     <input id="buzz-upload-input" type="file" multiple hidden>
@@ -70,7 +76,6 @@ document.body.prepend(toolbar);
 
 const uploadButton = document.getElementById('buzz-upload');
 const homeButton = document.getElementById('buzz-home');
-const downloadButton = document.getElementById('buzz-download');
 const filesButton = document.getElementById('buzz-files');
 const picker = document.getElementById('buzz-upload-input');
 const status = document.getElementById('buzz-transfer-status');
@@ -124,15 +129,18 @@ function applyFilter() {
 filter.addEventListener('input', applyFilter);
 
 function openPanel(jobs) {
-    byId('heading').textContent = jobs ? 'Session jobs' : 'Workspace';
+    byId('heading').textContent = jobs ? 'Session jobs' : 'Options';
     byId('progress').hidden = !jobs;
     byId('settings').hidden = jobs;
+    byId('preview').open = false;
+    byId('include-history').checked = false;
     panel.showModal();
+    panel.scrollTop = 0;
 }
 byId('more').onclick = () => openPanel(false);
 byId('jobs').onclick = () => openPanel(true);
 byId('close').onclick = () => panel.close();
-byId('results').onclick = () => { panel.close(); downloadButton.click(); };
+byId('results').onclick = () => { panel.close(); openFiles('output'); };
 byId('screen').hidden = !document.fullscreenEnabled;
 byId('screen').onclick = async () => {
     try {
@@ -162,7 +170,7 @@ toolbar.addEventListener('buzz-status', ({detail: {data, ready, explanation}}) =
     byId('engine').textContent = explanation;
     byId('version').textContent = data ? 'Buzz ' + data.buzz_version + '  /  Container ' + data.image_version : 'Waiting for status';
     byId('storage').textContent = storageView(data?.storage);
-    byId('results').disabled = downloadButton.disabled;
+    byId('results').disabled = filesButton.disabled;
     if (jobs && lastCount !== null && jobs.finished > lastCount &&
         byId('notify').checked && document.hidden) document.title = 'Task finished · Buzz';
     if (jobs) lastCount = jobs.finished;
@@ -207,7 +215,7 @@ for (const eventName of ['dragover', 'drop']) {
 }
 const updateReady = () => {
     const ready = !sidebarButton.classList.contains('noVNC_hidden');
-    uploadButton.disabled = downloadButton.disabled = filesButton.disabled = byId('transfer').disabled = !ready;
+    uploadButton.disabled = filesButton.disabled = byId('transfer').disabled = !ready;
     status.textContent = ready ? 'File tools ready' : 'File tools unavailable';
 };
 new MutationObserver(updateReady).observe(sidebarButton, {attributes: true, attributeFilter: ['class']});
@@ -244,21 +252,37 @@ homeButton.addEventListener('click', () => {
 const micSection = document.getElementById('noVNC_microphone_section');
 const micBase = document.getElementById('noVNC_microphone_button');
 const micButton = document.getElementById('buzz-mic');
-const micIcon = micButton.querySelector('i');
-const micLabel = micButton.querySelector('span');
+const audioMenu = byId('audio-menu');
+const micIcon = audioMenu.querySelector('i');
+const micLabel = byId('mic-state');
+document.addEventListener('click', event => {
+    if (!audioMenu.contains(event.target)) audioMenu.open = false;
+});
+document.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && audioMenu.open) {
+        audioMenu.open = false;
+        audioMenu.querySelector('summary').focus();
+    }
+});
 const updateMic = () => {
-    micButton.hidden = !micSection || !micBase || micSection.classList.contains('noVNC_hidden');
-    byId('audio').textContent = micButton.hidden ? 'Microphone forwarding is disabled or unavailable.' :
+    audioMenu.hidden = !micSection || !micBase || micSection.classList.contains('noVNC_hidden');
+    byId('audio').textContent = audioMenu.hidden ? 'Microphone forwarding is disabled or unavailable.' :
         !window.isSecureContext ? 'Open the HTTPS address of your mapped secure port or trusted proxy to enable microphone access.' :
         'Sending audio forwards sound to the shared desktop. Choose Record in Buzz to transcribe it. Use the sidebar to select an input.';
-    if (micButton.hidden) return;
+    if (audioMenu.hidden) return;
     const on = micBase.getAttribute('aria-pressed') === 'true';
     // Browsers only expose microphones to https:// pages (or localhost).
     const secure = window.isSecureContext;
+    micButton.hidden = !secure;
+    micButton.textContent = on ? 'Stop sending audio' : 'Send audio';
+    audioMenu.classList.toggle('sending', on);
     micButton.disabled = !secure || micBase.disabled;
     micButton.setAttribute('aria-pressed', String(on));
     micIcon.className = `fas ${on ? 'fa-microphone' : 'fa-microphone-slash'}`;
     micLabel.textContent = !secure ? 'Mic needs HTTPS' : on ? 'Sending audio' : 'Mic off';
+    const trigger = audioMenu.querySelector('summary');
+    trigger.title = micLabel.textContent;
+    trigger.setAttribute('aria-label', 'Microphone · ' + micLabel.textContent);
     micButton.title = secure ? micBase.title
         : 'Browsers only allow microphones on https:// pages. Open Buzz through your HTTPS proxy '
             + '(for example Tailscale Serve) or your mapped HTTPS port.';
@@ -327,7 +351,6 @@ picker.addEventListener('change', () => {
     if (picker.files.length) openManager('upload', picker.files);
 });
 const openFiles = setupFiles(toolbar, () => openManager('manage'));
-downloadButton.addEventListener('click', () => openFiles('output'));
 filesButton.addEventListener('click', () => openFiles('uploads'));
 byId('transfer').onclick = () => { panel.close(); openManager('manage'); };
 
