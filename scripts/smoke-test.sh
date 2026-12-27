@@ -42,9 +42,16 @@ mounts = [line.split() for line in Path("/proc/self/mountinfo").read_text().spli
 assert any(parts[4] == "/dev/shm" and parts[parts.index("-") + 1] == "tmpfs" for parts in mounts)
 assert (Path("/dev/shm/buzz-status/heartbeat.json").stat().st_dev == Path("/dev/shm").stat().st_dev)
 assert (Path("/dev/shm/buzz-status/public.json").stat().st_dev == Path("/dev/shm").stat().st_dev)
-with urlopen("http://127.0.0.1:5800/buzz-status.json") as response:
-    assert "no-store" in response.headers["Cache-Control"]
-    report = json.load(response)
+# The monitor publishes every two seconds, independently of Docker health.
+import time
+deadline = time.monotonic() + 10
+while True:
+    with urlopen("http://127.0.0.1:5800/buzz-status.json", timeout=5) as response:
+        assert "no-store" in response.headers["Cache-Control"]
+        report = json.load(response)
+    if report["desktop"] == "ready" or time.monotonic() >= deadline:
+        break
+    time.sleep(0.5)
 assert report["schema"] == 1 and report["desktop"] == "ready"
 assert set(report) == {"schema", "image_version", "buzz_version", "desktop", "gpu", "cpu_mode", "uptime_seconds", "updated_at", "events", "jobs", "storage", "history"}
 history = report["history"]
@@ -120,9 +127,16 @@ docker stats --no-stream --format 'Warm start: {{.MemUsage}}, {{.PIDs}} tasks' "
 docker exec "$buzz_name" python -c '
 import json
 from urllib.request import urlopen
-with urlopen("http://127.0.0.1:5800/buzz-status.json", timeout=5) as response:
-    report = json.load(response)
-assert report["desktop"] == "ready" and report["gpu"]["state"] == "cpu"
+import time
+deadline = time.monotonic() + 10
+while True:
+    with urlopen("http://127.0.0.1:5800/buzz-status.json", timeout=5) as response:
+        report = json.load(response)
+    if report["desktop"] == "ready" and report["gpu"]["state"] == "cpu":
+        break
+    if time.monotonic() >= deadline:
+        raise AssertionError((report["desktop"], report["gpu"]["state"]))
+    time.sleep(0.5)
 '
 [ "$(docker inspect --format '{{.State.OOMKilled}}' "$buzz_name")" = false ]
 # Verify the mounted files survive a restart.
