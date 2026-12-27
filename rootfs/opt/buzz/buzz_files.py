@@ -10,9 +10,8 @@ from pathlib import Path
 import re
 import shutil
 import stat
-import tempfile
 import uuid
-import zipfile
+from buzz_download import Download
 
 ROOTS = ("input", "uploads", "output")
 MEDIA = set("wav flac mp3 aac m4a oga ogg opus wma mp4 webm mkv mov avi mpeg mpg m4v".split())
@@ -344,29 +343,11 @@ class Workspace:
         if op == "zip":
             if sum(i["size"] for _, i in files) > MAX_ZIP:
                 raise Invalid("Select up to 256 MiB per ZIP.")
-            buf = tempfile.SpooledTemporaryFile(max_size=4 * 1024 * 1024)
-            try:
-                with zipfile.ZipFile(buf, "w") as archive:
-                    for path, item in files:
-                        with reader(path, item) as src, archive.open(item["name"], "w") as dst:
-                            transfer(src, dst, item["size"])
-                buf.seek(0)
-                return buf
-            except Exception:
-                buf.close()
-                raise
+            return Download(files, True, reader)
         path, item = files[0]
         if len(files) != 1 or (op == "preview" and not item["preview"]):
             raise Invalid("Choose one supported file.")
         limit = (1024 * 1024 if item["ext"] in TEXT else 32 * 1024 * 1024) if op == "preview" else MAX_ZIP
         if item["size"] > limit:
-            raise Invalid("Too large for this view. Use More > Transfer files for large downloads.")
-        with reader(path, item) as src:
-            buf = tempfile.SpooledTemporaryFile(max_size=4 * 1024 * 1024)
-            try:
-                transfer(src, buf, item["size"])
-                buf.seek(0)
-                return buf
-            except Exception:
-                buf.close()
-                raise
+            raise Invalid("Too large for this view. Use Options > Transfer files for large downloads.")
+        return Download(files, False, reader)

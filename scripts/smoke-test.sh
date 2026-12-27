@@ -63,12 +63,12 @@ with urlopen("http://127.0.0.1:5800/") as response:
 # Test the protected workspace through nginx using only anonymous test volumes.
 from urllib.request import Request
 from urllib.error import HTTPError
-def files(origin, **query):
+def files(origin, binary=False, **query):
     request = Request("http://127.0.0.1:5800/buzz-files", data=json.dumps(query).encode(),
                       headers={"Origin":origin,"Content-Type":"application/json","X-Buzz-Files":"1"})
     with urlopen(request, timeout=10) as reply:
         assert "no-store" in reply.headers["Cache-Control"]
-        return json.load(reply)
+        return reply.read() if binary else json.load(reply)
 origin = "http://127.0.0.1:5800"
 try:
     urlopen(origin + "/buzz-files", timeout=5)
@@ -76,6 +76,21 @@ except HTTPError as error:
     assert error.code == 405
 else:
     raise AssertionError("workspace accepted GET")
+# Exercise actual native streaming, including the old spill boundary and UTF-8.
+import io, zipfile
+fixtures = {"sample-ø.txt": b"text", "empty.txt": b"", "large.wav": b"abc123" * 800000}
+for name, data in fixtures.items():
+    (Path("/uploads") / name).write_bytes(data)
+items = [r for r in files(origin, op="list", path=["uploads"])["rows"] if r["name"] in fixtures]
+assert len(items) == 3
+bundle = files(origin, binary=True, op="zip", path=["uploads"], items=items)
+with zipfile.ZipFile(io.BytesIO(bundle)) as archive:
+    assert archive.testzip() is None
+    for name, data in fixtures.items():
+        assert archive.read(name) == data
+for row in items:
+    assert files(origin, binary=True, op="download", path=["uploads"], items=[row]) == fixtures[row["name"]]
+    (Path("/uploads") / row["name"]).unlink()
 assert files(origin, op="mkdir", path=["uploads"], name="Samples")["done"] == 1
 rows = files(origin, op="list", path=["uploads"])["rows"]
 folder = next(row for row in rows if row["name"] == "Samples")
