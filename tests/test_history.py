@@ -23,12 +23,15 @@ class HistoryTests(unittest.TestCase):
                 h.observe(t, 'ready', 'available', 'cuda', False,
                           dict(phase=phase, path='/private'), {}, False)
         tick(0)
+        h.public()["events"][0]["private"] = True
+        self.assertNotIn("private", h.public()["events"][0])
         with patch.object(h, 'save', wraps=h.save) as save:
             tick(90)
             save.assert_not_called()
             for t in range(100, 301):
                 tick(t, 'idle' if t % 2 else 'starting')
             self.assertLessEqual(save.call_count, 4)
+        self.assertEqual(len(h.public()["events"]), 40)
         tick(400)
         self.assertEqual(len(History(self.root).rows), 96)
         h.path.write_text('[{"event":"private","utc":100,"path":"private"}]')

@@ -1,19 +1,21 @@
-# v0.5.0-rc.1
+# v0.5.0-rc.3
 
-**In short:** Lighter startup, more resilient status checks and faster file selection.
-**Type:** 🐛 Bug fix · ⚡ Performance · 🔧 Maintenance
-**Should you update?** Only if you can test Early Access with backups. Wait for image publication to finish.
+**In short:** Files streams downloads without creating temporary copies, and the standard web health check starts a smaller native helper.
+**Type:** ⚡ Performance · 🔧 Maintenance
+**Should you update?** Test on a disposable instance with backups after the image is published.
 
 ---
 
 ## What's new
 
-The CUDA test waits for an idle desktop and runs with limited CPU threads. CPU and Vulkan modes skip the extra test process. Buzz initializes preferences in the desktop process instead of loading models in a separate helper. Temporary status write errors can recover. File requests have a socket inactivity timeout and individual selections update only the affected row.
+- Stream previews and single downloads from checked file descriptors. ZIP exports use a one-shot Rust worker, with a bounded buffer and no second pass over the media.
+- Check the default HTTP desktop through Rust using the Qt heartbeat and its process ID. Custom listener and secure modes retain the Python checker.
+- Includes the compact toolbar and optional privacy-filtered diagnostic history.
 
 ## Upgrade notes
 
-This release candidate uses the beta channel. Keep your previous image and matching appdata backup. Test in a disposable container first. Set BUZZ_CUDA_PROBE=off to skip the startup CUDA check without changing your inference settings. To isolate CPU behavior, use the CPU profile with BUZZ_FORCE_CPU=true and no GPU mapping.
+Keep existing mounts and configuration. No Rust toolchain is needed on the host. Use a test volume and compare extracted files before switching. Roll back using the previous image and matching appdata backup.
 
 ## Known limitations
 
-CPU smoke tests cover health after restart and persistence. They cannot establish hardware stability, GPU driver reliability or sustained inference performance. A yellow disabled check does not mean GPU acceleration is off. No change to microphone settings.
+The browser still buffers the downloaded blob. Existing file and batch limits apply. Avoid editing files during transfers. No transcription engine or GPU driver changes. No claim of improved inference speed or a fix for host resets.
