@@ -23,3 +23,10 @@ Container-specific GPU, export, and plugin dependency changes to Buzz's installe
 Built with Ubuntu Rust using the standard library (MIT or Apache-2.0) and no external crates.
 The image includes the distribution copyright notice in /usr/share/buzz-container/licenses/rust-copyright.
 The helper source is scripts/native.rs in the matching source archive.
+
+## Native status monitor
+
+The monitor in scripts/runtime uses rustix and serde_json. The lockfile pins
+versions and source checksums. Crate license files and the lockfile are shipped
+in /usr/share/buzz-container/licenses/crates. Matching sources are obtainable
+with cargo fetch --locked --manifest-path scripts/runtime/Cargo.toml.

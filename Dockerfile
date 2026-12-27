@@ -5,7 +5,15 @@ ARG DEPS_IMAGE
 # Isolated Ubuntu compiler stage. No Cargo registry or compiler in runtime.
 FROM ${DEPS_IMAGE} AS native
 USER 0:0
-RUN add-pkg rustc gcc && rustc --version
+RUN add-pkg rustc cargo gcc && rustc --version
+COPY scripts/runtime/ /tmp/runtime/
+RUN cd /tmp/runtime && cargo fetch --locked --target x86_64-unknown-linux-gnu \
+    && cargo test --offline --locked && cargo build --release --offline --locked \
+    && mkdir /tmp/crate-notices && cp Cargo.lock /tmp/crate-notices/ \
+    && for crate in "${CARGO_HOME:-$HOME/.cargo}"/registry/src/*/*; do \
+        dest="/tmp/crate-notices/$(basename "$crate")"; mkdir "$dest" || exit 1; \
+        cp "$crate"/LICENSE* "$dest/" || exit 1; \
+    done
 COPY scripts/native.rs /tmp/native.rs
 RUN rustc --edition 2021 --test /tmp/native.rs -o /tmp/native-tests && /tmp/native-tests
 RUN rustc --edition 2021 -C opt-level=3 -C strip=symbols -C panic=abort /tmp/native.rs -o /tmp/buzz-native \
@@ -26,6 +34,8 @@ LABEL org.stormavenger.buzz.dependency-key="${DEPENDENCY_KEY}" \
 COPY scripts/patch-buzz.py /opt/buzz/patch-buzz.py
 RUN PYTHONDONTWRITEBYTECODE=1 /opt/venv/bin/python /opt/buzz/patch-buzz.py /opt/venv/lib/python3.12/site-packages
 COPY rootfs/ /
+COPY --from=native /tmp/runtime/target/release/buzz-runtime /opt/buzz/buzz-runtime
+COPY --from=native /tmp/crate-notices/ /usr/share/buzz-container/licenses/crates/
 COPY --from=native /tmp/buzz-native /opt/buzz/buzz-native
 COPY --from=native /tmp/rust-copyright /usr/share/buzz-container/licenses/rust-copyright
 COPY scripts/patch-web-ui.py /opt/buzz/patch-web-ui.py

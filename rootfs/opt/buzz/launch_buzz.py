@@ -38,7 +38,7 @@ if __name__ == "__main__":
     model = configure(os.environ)
     os.environ["BUZZ_PROBE_STATE"] = "fallback" if os.getenv("BUZZ_VULKAN_FALLBACK") == "1" else (
         "vulkan" if os.getenv("BUZZ_FORCE_CPU", "false") == "false" else "cpu")
-    subprocess.Popen([sys.executable, "/opt/buzz/buzz_observability.py", str(os.getpid())],
+    subprocess.Popen(["/opt/buzz/buzz-runtime", str(os.getpid())],
                      env=dict(os.environ, BUZZ_PROBE_MODEL=model or ""))
     sys.stdout.flush()
     os.execv(sys.executable, [sys.executable, "-m", "buzz"])
