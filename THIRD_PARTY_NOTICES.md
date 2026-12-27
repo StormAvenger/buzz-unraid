@@ -18,15 +18,15 @@ Published image releases include `inventory.json`, `source-manifest.json`, `noti
 
 Container-specific GPU, export, and plugin dependency changes to Buzz's installed Python files are documented in `docs/MAINTENANCE.md` and reproducibly applied by `scripts/patch-buzz.py`.
 
-## Native transfer and health helper
+## Native ZIP helper
 
 Built with Ubuntu Rust using the standard library (MIT or Apache-2.0) and no external crates.
 The image includes the distribution copyright notice in /usr/share/buzz-container/licenses/rust-copyright.
 The helper source is scripts/native.rs in the matching source archive.
 
-## Native status monitor
+## Native container runtime
 
-The monitor and workspace in scripts/runtime use rustix, sha2 and serde_json. The lockfile pins
+The monitor, workspace, launcher and health checks in scripts/runtime use rustix, sha2 and serde_json. The lockfile pins
 versions and source checksums. Crate license files and the lockfile are shipped
 in /usr/share/buzz-container/licenses/crates. Matching sources are obtainable
 with cargo fetch --locked --manifest-path scripts/runtime/Cargo.toml.
