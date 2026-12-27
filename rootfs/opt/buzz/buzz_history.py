@@ -15,9 +15,12 @@ FIELDS = {
 }
 
 
+CHOICES = {key: tuple(values.split()) for key, values in FIELDS.items()}
+
+
 def filtered(row):
-    result = {k: row[k] if row.get(k) in choices.split() else 'unknown'
-              for k, choices in FIELDS.items()}
+    result = {k: row[k] if row.get(k) in choices else 'unknown'
+              for k, choices in CHOICES.items()}
     seconds = row.get('seconds')
     result['seconds'] = seconds if type(seconds) is int and 0 <= seconds <= 315360000 else 0
     result['cpu_mode'] = row.get('cpu_mode') is True
@@ -29,6 +32,7 @@ class History:
         self.path = root / 'buzz-history.json'
         self.mode = os.getenv('BUZZ_HISTORY', 'normal').lower()
         self.rows = []
+        self._events = None
         self.last = None
         self.counts = {}
         self.next_write = self.urgent = 0
@@ -75,6 +79,7 @@ class History:
             row = filtered(dict(seconds=seconds, desktop=desktop, gpu=gpu, backend=backend,
                                 cpu_mode=cpu_mode, phase=jobs['phase'], event=event))
             self.rows = self.rows[-95:] + [dict(row, utc=int(time.time()))]
+            self._events = None
             self.dirty = True
             if critical or event == 'probe' or desktop == 'stopped' or (
                     jobs['phase'] == 'transcribing' and self.last and self.last[4] != 'transcribing'):
@@ -108,5 +113,7 @@ class History:
                     pass
 
     def public(self):
+        if self._events is None:
+            self._events = [filtered(row) for row in self.rows[-40:]]
         return {'status': self.status, 'pending': self.dirty,
-                'events': [filtered(row) for row in self.rows[-40:]]}
+                'events': [row.copy() for row in self._events]}

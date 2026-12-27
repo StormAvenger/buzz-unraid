@@ -52,7 +52,7 @@ class Handler(BaseHTTPRequestHandler):
             if with_data:
                 self.wfile.write(data)
             else:
-                data.send(self.wfile)
+                data.send(self.wfile, self.connection)
         finally:
             if not with_data:
                 data.close()
