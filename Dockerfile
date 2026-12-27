@@ -20,7 +20,7 @@ RUN rustc --edition 2021 -C opt-level=3 -C strip=symbols -C panic=abort /tmp/nat
     && cp /usr/share/doc/rustc/copyright /tmp/rust-copyright
 
 FROM ${DEPS_IMAGE} AS runtime
-ARG IMAGE_VERSION=0.5.0-rc.3
+ARG IMAGE_VERSION=0.5.5-rc.1
 ARG SOURCE_REVISION=unknown
 ARG DEPENDENCY_KEY
 ARG DEPENDENCY_SOURCES
@@ -43,7 +43,8 @@ RUN /opt/venv/bin/python /opt/buzz/patch-web-ui.py
 COPY requirements/cu126/*.lock /usr/share/buzz-container/
 COPY LICENSE THIRD_PARTY_NOTICES.md /usr/share/buzz-container/
 COPY licenses/ /usr/share/buzz-container/licenses/
-RUN chmod +x /startapp.sh /etc/cont-init.d/55-buzz-storage.sh /etc/cont-init.d/56-buzz-status.sh \
+RUN test -x /usr/bin/timeout && test -x /usr/bin/vulkaninfo \
+    && chmod +x /startapp.sh /etc/cont-init.d/55-buzz-storage.sh /etc/cont-init.d/56-buzz-status.sh \
         /etc/cont-init.d/57-buzz-microphone.sh /opt/buzz/start.sh \
     && printf '%s\n' "${IMAGE_VERSION}" > /usr/share/buzz-container/VERSION \
     && mkdir -p /input /uploads /output \
@@ -76,7 +77,7 @@ ENV PATH="/opt/venv/bin:${PATH}" \
     QT_X11_NO_MITSHM=1 QT_OPENGL=software PYTHONUNBUFFERED=1
 EXPOSE 5800 5801
 HEALTHCHECK --interval=30s --timeout=10s --start-period=120s --retries=3 \
-    CMD ["/opt/buzz/buzz-native", "health"]
+    CMD ["/opt/buzz/buzz-runtime", "health"]
 # Applies BUZZ_MICROPHONE (default on) before the base init (/init) reads its settings.
 CMD ["/opt/buzz/start.sh"]
 # The GUI base supplies the entrypoint and runs /startapp.sh as USER_ID:GROUP_ID.

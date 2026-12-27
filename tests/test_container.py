@@ -1,6 +1,5 @@
 # SPDX-License-Identifier: MIT
 """Host-side checks for compatibility changes and container readiness detection."""
-import contextlib
 import importlib.util
 import io
 import re
@@ -22,9 +21,6 @@ def load(name, relative):
 
 
 compat = load("compat", "scripts/patch-buzz.py")
-import sys
-sys.modules["web_settings"] = load("web_settings", "rootfs/opt/buzz/web_settings.py")
-health = load("health", "rootfs/opt/buzz/healthcheck.py")
 
 
 class CompatibilityTests(unittest.TestCase):
@@ -81,48 +77,6 @@ class CompatibilityTests(unittest.TestCase):
             self.assertIsNone(namespace["install"]([]))
             with self.assertRaisesRegex(RuntimeError, "build time"):
                 namespace["install"](["optional-plugin-dependency"])
-
-
-class HealthTests(unittest.TestCase):
-    def response(self, status=200):
-        return contextlib.nullcontext(types.SimpleNamespace(status=status))
-
-    def test_requires_both_browser_and_buzz(self):
-        process = types.SimpleNamespace(read_bytes=lambda: b"/opt/venv/bin/python\0-m\0buzz\0")
-        with patch.object(health, "urlopen", return_value=self.response()), patch.object(health.Path, "glob", return_value=[process]):
-            health.main()
-
-    def test_web_server_alone_is_not_healthy(self):
-        process = types.SimpleNamespace(read_bytes=lambda: b"nginx\0")
-        with patch.object(health, "urlopen", return_value=self.response()), patch.object(health.Path, "glob", return_value=[process]):
-            with self.assertRaisesRegex(RuntimeError, "not running"):
-                health.main()
-
-    def test_web_failure_is_not_healthy(self):
-        with patch.object(health, "urlopen", return_value=self.response(503)):
-            with self.assertRaisesRegex(RuntimeError, "503"):
-                health.main()
-
-    def test_web_modes_choose_correct_health_scheme(self):
-        import os
-        process = types.SimpleNamespace(read_bytes=lambda: b"python\0-m\0buzz\0")
-        # The microphone's HTTPS listener is a separate port; the web port stays HTTP.
-        cases = (({"BUZZ_MICROPHONE": "on"}, "http://"), ({"BUZZ_MICROPHONE": "https"}, "https://"),
-                 ({"WEB_AUTHENTICATION": "1"}, "https://"),
-                 ({"SECURE_CONNECTION": "1"}, "https://"), ({}, "http://"))
-        for env, scheme in cases:
-            with self.subTest(env=env):
-                with patch.dict(os.environ, env, clear=True), \
-                        patch.object(health, "urlopen", return_value=self.response()) as opened, \
-                        patch.object(health.Path, "glob", return_value=[process]):
-                    health.main()
-                self.assertTrue(opened.call_args.args[0].startswith(scheme))
-
-    def test_process_exit_race_is_tolerated(self):
-        exited = types.SimpleNamespace(read_bytes=lambda: (_ for _ in ()).throw(FileNotFoundError()))
-        process = types.SimpleNamespace(read_bytes=lambda: b"python\0-m\0buzz\0")
-        with patch.object(health, "urlopen", return_value=self.response()), patch.object(health.Path, "glob", return_value=[exited, process]):
-            health.main()
 
 
 class UnraidTemplateTests(unittest.TestCase):

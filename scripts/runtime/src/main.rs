@@ -1,7 +1,11 @@
 // SPDX-License-Identifier: MIT
 #![forbid(unsafe_code)]
+mod exports;
+mod files;
 mod history;
+mod launch;
 mod probe;
+mod web;
 use rustix::fs::{access, statvfs, Access, OFlags};
 use serde_json::{json, Value};
 use std::{
@@ -23,7 +27,7 @@ fn utc() -> u64 {
         .unwrap_or_default()
         .as_secs()
 }
-fn read_json(path: &Path, pid: Option<u32>) -> io::Result<Value> {
+fn snapshot(path: &Path, fresh: bool) -> io::Result<Value> {
     let file = OpenOptions::new()
         .read(true)
         .custom_flags((OFlags::NOFOLLOW | OFlags::NONBLOCK).bits() as i32)
@@ -32,7 +36,7 @@ fn read_json(path: &Path, pid: Option<u32>) -> io::Result<Value> {
     if !md.is_file() || md.len() > 65536 {
         return Err(io::ErrorKind::InvalidData.into());
     }
-    if pid.is_some() && !matches!(md.modified()?.elapsed(), Ok(age) if age.as_secs()<20) {
+    if fresh && !matches!(md.modified()?.elapsed(), Ok(age) if age.as_secs()<20) {
         return Err(io::ErrorKind::TimedOut.into());
     }
     let mut buf = Vec::new();
@@ -40,7 +44,10 @@ fn read_json(path: &Path, pid: Option<u32>) -> io::Result<Value> {
     if buf.len() > 65536 {
         return Err(io::ErrorKind::InvalidData.into());
     }
-    let value: Value = serde_json::from_slice(&buf)?;
+    Ok(serde_json::from_slice(&buf)?)
+}
+fn read_json(path: &Path, pid: Option<u32>) -> io::Result<Value> {
+    let value = snapshot(path, pid.is_some())?;
     if let Some(p) = pid {
         if value["pid"].as_u64() != Some(p.into()) {
             return Err(io::ErrorKind::InvalidData.into());
@@ -196,6 +203,15 @@ fn monitor(pid: u32) {
     }
 }
 fn main() -> io::Result<()> {
+    match env::args().nth(1).as_deref() {
+        Some("files") => return files::run(),
+        Some("export") => return exports::run(),
+        Some("health") => return web::health(),
+        Some("init") => return web::init(),
+        Some("launch") => return launch::launch(false),
+        Some("vulkan-check") => return launch::launch(true),
+        _ => {}
+    }
     let pid = env::args()
         .nth(1)
         .and_then(|v| v.parse::<u32>().ok())

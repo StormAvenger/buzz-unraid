@@ -18,6 +18,7 @@ if __name__ == "__main__":
     paths = {ROOT / name for name in FILES}
     for name in DIRECTORIES:
         paths.update(p for p in (ROOT / name).rglob("*") if p.is_file()
+                     and not p.is_relative_to(ROOT / "scripts/runtime/target")
                      and "__pycache__" not in p.parts and p.suffix != ".pyc"
                      and not p.name.endswith(".local.md") and p.name != ".DS_Store")
     output = ROOT / "Buzz-Unraid-starter.zip"

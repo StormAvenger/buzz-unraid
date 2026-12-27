@@ -7,7 +7,7 @@ from pathlib import Path
 import re
 import subprocess
 
-from launch_buzz import configure
+import sys
 
 
 def verified(result):
@@ -24,7 +24,8 @@ def main():
         parser.error("Run as the desktop user with its render group, never root.")
     if os.getenv("BUZZ_VULKAN") not in ("amd", "intel"):
         parser.error("Select intel or amd first.")
-    configure(os.environ)
+    if os.getenv("BUZZ_VULKAN_CHECK_READY") != "1":
+        os.execv("/opt/buzz/buzz-runtime", ["buzz-runtime", "vulkan-check", *sys.argv[1:]])
     if os.getenv("BUZZ_FORCE_CPU", "false") != "false":
         parser.error("CPU mode active. Vulkan inference was not tested.")
     package = importlib.util.find_spec("buzz")
