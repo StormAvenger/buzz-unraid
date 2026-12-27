@@ -9,6 +9,7 @@ license = "MIT"
 [dependencies]
 serde_json = "=1.0.145"
 rustix = { version = "=1.1.4", features = ["fs"] }
+sha2 = "=0.10.9"
 
 [profile.release]
 strip = true

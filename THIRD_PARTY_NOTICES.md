@@ -26,7 +26,7 @@ The helper source is scripts/native.rs in the matching source archive.
 
 ## Native status monitor
 
-The monitor in scripts/runtime uses rustix and serde_json. The lockfile pins
+The monitor and workspace in scripts/runtime use rustix, sha2 and serde_json. The lockfile pins
 versions and source checksums. Crate license files and the lockfile are shipped
 in /usr/share/buzz-container/licenses/crates. Matching sources are obtainable
 with cargo fetch --locked --manifest-path scripts/runtime/Cargo.toml.

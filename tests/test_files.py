@@ -1,8 +1,6 @@
 # SPDX-License-Identifier: MIT
-import errno
 import io
 import json
-import os
 from pathlib import Path
 import sys
 import tempfile
@@ -16,7 +14,7 @@ import zipfile
 from concurrent.futures import Future
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "rootfs/opt/buzz"))
-from buzz_files import transfer, Workspace, Invalid, component
+from buzz_files import Workspace, Invalid, component
 from buzz_file_service import Handler, Reviews, permitted, same_origin
 
 
@@ -26,7 +24,15 @@ class FileTests(unittest.TestCase):
         cls.build = tempfile.TemporaryDirectory()
         cls.addClassCleanup(cls.build.cleanup)
         cls.helper = str(Path(cls.build.name) / "buzz-native")
-        if sys.platform == "linux" and shutil.which("rustc"):
+        if sys.platform != "linux":
+            raise unittest.SkipTest("Workspace requires Linux directory descriptors")
+        root = Path(__file__).resolve().parents[1]
+        subprocess.run(["cargo", "build", "--locked", "--manifest-path",
+                        str(root / "scripts/runtime/Cargo.toml"), "--target-dir", cls.build.name], check=True)
+        runtime = patch("buzz_files.RUNTIME", str(Path(cls.build.name) / "debug/buzz-runtime"))
+        runtime.start()
+        cls.addClassCleanup(runtime.stop)
+        if shutil.which("rustc"):
             subprocess.run(["rustc", "--edition", "2021", str(Path(__file__).resolve().parents[1]
                             / "scripts/native.rs"), "-o", cls.helper], check=True)
 
@@ -46,26 +52,6 @@ class FileTests(unittest.TestCase):
             sender.shutdown(socket.SHUT_WR)
             with receiver.makefile("rb") as data:
                 self.assertEqual(data.read(), b"headerssound")
-
-    def test_partial_native_copy_then_fallback(self):
-        payload = bytes(range(256)) * 1025
-
-        def partial(src, dst, count):
-            if os.lseek(src, 0, os.SEEK_CUR):
-                raise OSError(errno.EXDEV, "cross-device")
-            return os.write(dst, os.read(src, 37))
-
-        path = self.here / "source"
-        path.write_bytes(payload)
-        with patch("os.copy_file_range", partial, create=True):
-            with path.open("rb") as src, tempfile.TemporaryFile() as out:
-                transfer(src, out, len(payload))
-                out.seek(0)
-                self.assertEqual(out.read(), payload)
-        for size in (len(payload) - 1, len(payload) + 1):
-            with path.open("rb") as src, tempfile.TemporaryFile() as out:
-                with self.assertRaises(Invalid):
-                    transfer(src, out, size)
 
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
@@ -160,9 +146,7 @@ class FileTests(unittest.TestCase):
         self.call("restore", self.rows(trash=True))
         self.assertTrue((self.here / "Batch" / "original").exists())
 
-    @unittest.skipUnless(sys.platform == "linux", "Linux renameat2 fallback")
-    @patch("buzz_files.rename_exclusive", side_effect=OSError(errno.EINVAL, "unsupported"))
-    def test_share_trash_restore_batch_and_conflict(self, rename):
+    def test_share_trash_restore_batch_and_conflict(self):
         for i in range(20):
             (self.here / f"test-{i}.wav").write_bytes(bytes([i]))
         originals = {p.name: p.read_bytes() for p in self.here.iterdir()}
@@ -177,35 +161,6 @@ class FileTests(unittest.TestCase):
         existing.unlink()
         self.assertEqual(self.call("restore", self.rows(trash=True))["done"], 1)
         self.assertEqual({p.name: p.read_bytes() for p in self.here.iterdir() if p.is_file()}, originals)
-
-    def test_no_unsafe_trash_retry(self):
-        items = self.rows()
-        for code in (errno.EACCES, errno.EROFS, errno.EXDEV, errno.ENOSPC):
-            with patch("buzz_files.rename_exclusive", side_effect=OSError(code, "private")), \
-                    patch("buzz_files.os.link") as link:
-                result = self.call("trash", items)
-                self.assertEqual(result["done"], 0)
-                self.assertNotIn("private", str(result))
-                link.assert_not_called()
-        self.assertEqual(self.rows(), items)
-
-    @patch("buzz_files.rename_exclusive", side_effect=OSError(errno.EOPNOTSUPP, "unsupported"))
-    def test_trash_missing_links_and_failed_unlink(self, rename):
-        item = self.rows()[:1]
-        with patch("buzz_files.os.link", side_effect=OSError(errno.EPERM, "denied")):
-            result = self.call("trash", item)
-            self.assertIn("hard links", result["errors"][0]["message"])
-        self.assertEqual(self.rows(trash=True), [])
-
-    @unittest.skipUnless(sys.platform == "linux", "Linux renameat2 fallback")
-    @patch("buzz_files.rename_exclusive", side_effect=OSError(errno.ENOSYS, "unsupported"))
-    def test_trash_failed_unlink_preserves_both_names(self, rename):
-        item = self.rows()[:1]
-        with patch.object(Path, "unlink", side_effect=PermissionError()):
-            result = self.call("trash", item)
-            self.assertIn("both locations", result["errors"][0]["message"])
-        self.assertEqual(len(self.rows(trash=True)), 1)
-        self.assertEqual((self.here / item[0]["name"]).read_text(), "Notes")
 
     def test_restore_conflict_stays_recoverable(self):
         self.call("trash", self.rows())

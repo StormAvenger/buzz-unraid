@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
 use super::*;
-struct Temp(std::path::PathBuf);
+pub(crate) struct Temp(pub(crate) std::path::PathBuf);
 impl Temp {
-    fn new(name: &str) -> Self {
+    pub(crate) fn new(name: &str) -> Self {
         let root = env::temp_dir().join(format!("buzz-{}-{}", process::id(), name));
         fs::create_dir(&root).unwrap();
         Self(root)

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 #![forbid(unsafe_code)]
+mod files;
 mod history;
 mod probe;
 use rustix::fs::{access, statvfs, Access, OFlags};
@@ -196,6 +197,9 @@ fn monitor(pid: u32) {
     }
 }
 fn main() -> io::Result<()> {
+    if env::args().nth(1).as_deref() == Some("files") {
+        return files::run();
+    }
     let pid = env::args()
         .nth(1)
         .and_then(|v| v.parse::<u32>().ok())
