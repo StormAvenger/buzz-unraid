@@ -43,6 +43,51 @@ fn health() -> io::Result<()> {
     Ok(())
 }
 
+// ZIP uses IEEE CRC-32. Each successive slice includes one more zero byte.
+const fn crc_tables() -> [[u32; 256]; 8] {
+    let mut tables = [[0; 256]; 8];
+    let mut i = 0;
+    while i < 256 {
+        let mut n = i as u32;
+        let mut bit = 0;
+        while bit < 64 {
+            n = (n >> 1) ^ if n & 1 == 1 { 0xedb88320 } else { 0 };
+            tables[bit / 8][i] = n;
+            bit += 1;
+        }
+        i += 1;
+    }
+    tables
+}
+
+static CRC: [[u32; 256]; 8] = crc_tables();
+
+fn update_crc(mut crc: u32, bytes: &[u8]) -> u32 {
+    let mut blocks = bytes.chunks_exact(8);
+    for b in &mut blocks {
+        let low = (crc ^ u32::from_le_bytes([b[0], b[1], b[2], b[3]])).to_le_bytes();
+        crc = CRC[7][low[0] as usize] ^ CRC[6][low[1] as usize]
+            ^ CRC[5][low[2] as usize] ^ CRC[4][low[3] as usize]
+            ^ CRC[3][b[4] as usize] ^ CRC[2][b[5] as usize]
+            ^ CRC[1][b[6] as usize] ^ CRC[0][b[7] as usize];
+    }
+    for &byte in blocks.remainder() {
+        crc = CRC[0][((crc as u8) ^ byte) as usize] ^ (crc >> 8);
+    }
+    crc
+}
+
+#[test]
+fn crc_stream_boundaries() {
+    assert_eq!(!update_crc(!0, b"123456789"), 0xcbf43926);
+    let data: Vec<u8> = (0..=255).collect();
+    let expected = data.iter().fold(!0u32, |c, &b| update_crc(c, &[b]));
+    for split in 0..=data.len() {
+        let first = update_crc(!0, &data[..split]);
+        assert_eq!(update_crc(first, &data[split..]), expected);
+    }
+}
+
 // Classic ZIP, stored entries only. The workspace caps total size at 256 MiB.
 // Use data descriptors so we never seek or make a second pass to compute CRC.
 fn u16le(w: &mut impl Write, n:u16) -> io::Result<()> { w.write_all(&n.to_le_bytes()) }
@@ -54,12 +99,6 @@ fn archive(input: impl Read, mut out: impl Write) -> io::Result<()> {
     input.take(52801).read_to_end(&mut manifest)?;
     if manifest.len() > 52800 { return Err(invalid()); }
     let mut input = manifest.as_slice();
-    let mut table = [0u32;256];
-    for (i, t) in table.iter_mut().enumerate() {
-        let mut n = i as u32;
-        for _ in 0..8 { n = (n >> 1) ^ if n & 1 == 1 {0xedb88320} else {0}; }
-        *t = n;
-    }
     let mut directory = Vec::new();
     let mut buf = vec![0;128*1024];
     let mut pos = 0u32;
@@ -100,9 +139,7 @@ fn archive(input: impl Read, mut out: impl Write) -> io::Result<()> {
         while left > 0 {
             let n = left.min(buf.len());
             file.read_exact(&mut buf[..n])?;
-            for &byte in &buf[..n] {
-                crc = table[((crc as u8)^byte) as usize] ^ (crc>>8);
-            }
+            crc = update_crc(crc, &buf[..n]);
             out.write_all(&buf[..n])?;
             left -= n;
         }

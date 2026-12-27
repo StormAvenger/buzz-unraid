@@ -135,13 +135,28 @@ def reader(path, item):
 
 
 def transfer(src, dst, size):
+    # Fresh streams only. Both descriptor offsets advance on partial copies.
     remaining = size
-    while remaining:
-        chunk = src.read(min(remaining, 1024 * 1024))
-        if not chunk:
-            raise Invalid("A file changed during transfer.")
-        dst.write(chunk)
-        remaining -= len(chunk)
+    if hasattr(os, "copy_file_range"):
+        while remaining:
+            try:
+                count = os.copy_file_range(src.fileno(), dst.fileno(), min(remaining, 8 << 20))
+            except OSError as exc:
+                if exc.errno not in UNSUPPORTED and exc.errno not in (errno.EXDEV, errno.EPERM):
+                    raise
+                break
+            if not count:
+                break
+            remaining -= count
+    if remaining:
+        # Cross-mount and unsupported share fallback.
+        buf = memoryview(bytearray(min(remaining, 128 << 10)))
+        while remaining:
+            count = src.readinto(buf[:remaining])
+            if not count:
+                raise Invalid("A file changed during transfer.")
+            dst.write(buf[:count])
+            remaining -= count
     if src.read(1):
         raise Invalid("A file changed during transfer.")
 
@@ -198,10 +213,11 @@ def listing(parent, trash):
     rows, skipped = [], 0
     if trash and not (parent / TRASH).exists():
         return dict(rows=[], skipped=0)
-    with _listing_dir(parent, trash) as base:
-        for p in base.iterdir():
-            if p.name.startswith("."):
+    with _listing_dir(parent, trash) as base, os.scandir(base) as entries_iter:
+        for entry in entries_iter:
+            if entry.name.startswith("."):
                 continue
+            p = Path(entry.path)
             if len(rows) + skipped >= 10000:
                 raise Invalid("This folder exceeds 10,000 entries. Use the desktop file manager.")
             try:

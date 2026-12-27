@@ -7,6 +7,7 @@ FROM ${DEPS_IMAGE} AS native
 USER 0:0
 RUN add-pkg rustc gcc && rustc --version
 COPY scripts/native.rs /tmp/native.rs
+RUN rustc --edition 2021 --test /tmp/native.rs -o /tmp/native-tests && /tmp/native-tests
 RUN rustc --edition 2021 -C opt-level=3 -C strip=symbols -C panic=abort /tmp/native.rs -o /tmp/buzz-native \
     && cp /usr/share/doc/rustc/copyright /tmp/rust-copyright
 

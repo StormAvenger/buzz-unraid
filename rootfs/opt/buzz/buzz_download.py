@@ -33,9 +33,14 @@ class Download:
     def close(self):
         self.stack.close()
 
-    def send(self, dst):
+    def send(self, dst, connection=None):
         if not self.zipped:
             src, _, remaining = self.inputs[0]
+            if remaining and hasattr(connection, "sendfile"):
+                dst.flush()
+                if connection.sendfile(src, count=remaining) != remaining:
+                    raise OSError("Short download")
+                return
             while remaining:
                 block = src.read(min(remaining, 128 * 1024))
                 if not block:
