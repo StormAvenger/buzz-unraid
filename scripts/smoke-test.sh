@@ -64,6 +64,26 @@ assert report["jobs"]["phase"] == "idle"
 assert set(report["jobs"]) == {"phase", "percent", "elapsed", "export_warnings", "queued", "failed", "skipped", "finished", "cancelled"}
 assert set(report["storage"]) <= {"config", "input", "output", "uploads"}
 assert report["cpu_mode"] is True
+# Measure only the status process on a disposable CPU boot, never user data.
+monitors = []
+for proc in Path("/proc").glob("[0-9]*/cmdline"):
+    try:
+        args = proc.read_bytes().split(b"\0")
+    except (FileNotFoundError, PermissionError, ProcessLookupError):
+        continue
+    if len(args) >= 2 and args[0] == b"/opt/buzz/buzz-runtime" and args[1].isdigit():
+        monitors.append(proc.parent)
+assert len(monitors) == 1
+print("Native monitor", next(line for line in (monitors[0] / "status").read_text().splitlines()
+                            if line.startswith("VmRSS:")))
+from buzz_exports import save_new
+target = Path("/output/fixture.txt")
+target.write_text("prior")
+saved = save_new(target, target.parent, lambda p: Path(p).write_text("new"))
+assert saved.name == "fixture (2).txt" and saved.read_text() == "new"
+assert target.read_text() == "prior"
+saved.unlink()
+target.unlink()
 assert report["gpu"]["state"] in {"checking", "cpu"}
 with urlopen("http://127.0.0.1:5800/") as response:
     assert b"buzz-startup" in response.read()

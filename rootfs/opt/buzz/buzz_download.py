@@ -10,19 +10,15 @@ HELPER = "/opt/buzz/buzz-native"
 
 
 class Download:
-    def __init__(self, files, zipped, reader):
+    def __init__(self, streams, items, zipped):
         self.stack = ExitStack()
         self.zipped = zipped
         self.size = 22 if zipped else 0
         self.inputs = []
-        with ExitStack() as opened:
-            for path, item in files:
-                src = opened.enter_context(reader(path, item))
-                name = item["name"].encode()
-                self.inputs.append((src, name, item["size"]))
-                # ZIP32 stored entry: local header, descriptor and central entry.
-                self.size += item["size"] + (92 + 2 * len(name) if zipped else 0)
-            self.stack = opened.pop_all()
+        for src, item in zip(streams, items, strict=True):
+            name = item["name"].encode()
+            self.inputs.append((src, name, item["size"]))
+            self.size += item["size"] + (92 + 2 * len(name) if zipped else 0)
 
     def __enter__(self):
         return self

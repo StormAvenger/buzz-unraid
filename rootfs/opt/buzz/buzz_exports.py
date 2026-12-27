@@ -1,34 +1,13 @@
 # SPDX-License-Identifier: MIT
 """Protect existing exports. Only used for automatic file transcriptions."""
-import errno
 import logging
 import os
 from pathlib import Path
-import shutil
+import subprocess
 import tempfile
 
 
-def _publish(staged, dest):
-    """Install a completed file without replacing anything, even on a race."""
-    try:
-        os.link(staged, dest)
-    except OSError as err:
-        if err.errno not in (errno.EOPNOTSUPP, errno.EPERM, errno.EACCES, errno.EXDEV, errno.ENOSYS):
-            raise
-        # Some user shares cannot hard-link. Exclusive creation still protects
-        # existing results, but the new file can be visible while copying.
-        with staged.open("rb") as src:
-            output = dest.open("xb")
-            identity = os.fstat(output.fileno())
-            try:
-                with output:
-                    shutil.copyfileobj(src, output)
-                    output.flush()
-                    os.fsync(output.fileno())
-            except BaseException:
-                if dest.exists() and os.path.samestat(identity, dest.lstat()):
-                    dest.unlink(missing_ok=True)
-                raise
+RUNTIME = "/opt/buzz/buzz-runtime"
 
 
 def save_new(path, directory, writer):
@@ -38,16 +17,19 @@ def save_new(path, directory, writer):
     with tempfile.TemporaryDirectory(dir=dest.parent, prefix=".buzz-write-") as work:
         staged = Path(work) / ("result" + dest.suffix)
         writer(str(staged))
-        with staged.open("r+b") as stream:
-            os.fsync(stream.fileno())
-        for index in range(1, 10001):
-            target = dest if index == 1 else dest.with_name(f"{dest.stem} ({index}){dest.suffix}")
-            try:
-                _publish(staged, target)
-                return target
-            except FileExistsError:
-                continue
-        raise FileExistsError("No free export name")
+        directory_fd = os.open(dest.parent, os.O_DIRECTORY | os.O_RDONLY)
+        try:
+            with staged.open("r+b") as stream:
+                fd = stream.fileno()
+                name = subprocess.check_output(
+                    [RUNTIME, "export", str(fd), str(directory_fd)],
+                    pass_fds=(fd, directory_fd), input=dest.name.encode(),
+                    stderr=subprocess.DEVNULL, env={}).decode()
+                if not name or Path(name).name != name:
+                    raise OSError("Invalid export response")
+                return dest.with_name(name)
+        finally:
+            os.close(directory_fd)
 
 
 def export_task(task, segments, make_path, write_output):

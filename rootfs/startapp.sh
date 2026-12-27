@@ -15,11 +15,5 @@ for directory in /config /uploads /output; do
     fi
 done
 mkdir -p "$BUZZ_MODEL_ROOT"
-if [ "${BUZZ_VULKAN:-off}" = off ]; then
-    /opt/venv/bin/python /opt/buzz/buzz_observability.py "$$" &
-fi
 printf '%s\n' '[Buzz container] Opening Buzz. For NVIDIA only, run python /opt/buzz/gpu-check.py.'
-if [ "${BUZZ_VULKAN:-off}" != off ]; then
-    exec /opt/venv/bin/python /opt/buzz/launch_buzz.py
-fi
-exec /opt/venv/bin/python -m buzz
+exec /opt/buzz/buzz-runtime launch

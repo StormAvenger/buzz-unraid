@@ -1,12 +1,12 @@
 # SPDX-License-Identifier: MIT
 from concurrent.futures import ThreadPoolExecutor
-import errno
 from pathlib import Path
 import runpy
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace as NS
 import unittest
 from unittest.mock import patch
+from native_runtime import binary
 
 module = runpy.run_path(str(Path(__file__).resolve().parents[1] / "rootfs/opt/buzz/buzz_exports.py"))
 save_new = module["save_new"]
@@ -14,6 +14,7 @@ save_new = module["save_new"]
 
 class ExportTests(unittest.TestCase):
     def setUp(self):
+        self.enterContext(patch.dict(save_new.__globals__, RUNTIME=binary()))
         folder = TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         self.root = Path(folder.name)
@@ -44,12 +45,6 @@ class ExportTests(unittest.TestCase):
     def test_outside_target_is_rejected(self):
         with self.assertRaises(ValueError):
             save_new(self.root.parent / "wrong.txt", self.root, lambda f: self.fail())
-
-    @patch("os.link", side_effect=OSError(errno.EOPNOTSUPP, "user share"))
-    def test_non_linkable_filesystem(self, link):
-        self.assertEqual(self.save("old"), self.path)
-        self.assertEqual(self.save("new").name, "lecture (2).txt")
-        self.assertEqual(self.path.read_text(), "old")
 
     def test_partial_batch_reports_error_and_keeps_work(self):
         task = NS(file_transcription_options=NS(output_formats=["txt", "srt"]),

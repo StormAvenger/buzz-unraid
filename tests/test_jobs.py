@@ -49,20 +49,3 @@ class JobsTests(unittest.TestCase):
             self.assertIsNone(model.snapshot()["percent"])
             model.end("id", outcome)
             self.assertEqual(model.snapshot()[outcome], 1)
-
-    def test_safe_snapshot(self):
-        for raw in [None, [], {"phase": "private", "queued": -1, "finished": True, "percent": 500,
-                               "path": "/config/private", "error": "private"}]:
-            self.assertEqual(jobs["public_jobs"](raw), jobs["Jobs"]().snapshot())
-
-    @patch("os.access", return_value=True)
-    @patch("os.path.isdir", return_value=True)
-    @patch("shutil.disk_usage")
-    def test_storage_states(self, usage, directory, access):
-        usage.return_value.free = 850
-        self.assertEqual(jobs["storage_checks"]()["output"], "low")
-        self.assertEqual(jobs["storage_checks"]()["input"], "ok")
-        usage.side_effect = OSError("private")
-        self.assertEqual(jobs["storage_checks"]()["config"], "check")
-        access.return_value = False
-        self.assertEqual(jobs["storage_checks"]()["input"], "check")

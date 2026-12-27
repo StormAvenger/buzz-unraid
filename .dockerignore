@@ -14,3 +14,4 @@
 **/*.local.md
 **/release-output
 **/dependency-output
+scripts/runtime/target/
