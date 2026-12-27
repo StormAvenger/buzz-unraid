@@ -14,7 +14,7 @@ import zipfile
 from concurrent.futures import Future
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "rootfs/opt/buzz"))
-from buzz_files import Workspace, Invalid, component
+from buzz_files import Workspace, Invalid
 from buzz_file_service import Handler, Reviews, permitted, same_origin
 
 
@@ -36,6 +36,31 @@ class FileTests(unittest.TestCase):
             stream.send(out)
             self.assertEqual(stream.size, out.tell())
         return out.getvalue()
+
+    def test_pinned_download_survives_replacement(self):
+        with self.call("download", self.rows()[1:]) as stream:
+            old = self.here / "lecture 2.wav"
+            old.unlink()
+            old.write_bytes(b"replaced")
+            self.assertEqual(self.receive(stream), b"sound")
+
+    def test_busy_changes_mid_batch(self):
+        checks = iter([False, True])
+        self.files.busy = lambda: next(checks)
+        result = self.call("trash", self.rows())
+        self.assertEqual(result["done"], 1)
+        self.assertEqual(result["errors"][0]["index"], 1)
+
+    def test_maximum_descriptor_batch(self):
+        for i in range(198):
+            (self.here / f"clip-{i}.wav").write_bytes(bytes([i]))
+        with zipfile.ZipFile(io.BytesIO(self.receive(self.call("zip", self.rows())))) as z:
+            self.assertEqual(len(z.infolist()), 200)
+            self.assertEqual(z.read("clip-197.wav"), bytes([197]))
+
+    def test_client_cannot_add_roots(self):
+        with self.assertRaises(Invalid):
+            self.call("list", path=["config"], roots={"config": str(self.here)})
 
     def test_socket_download(self):
         sender, receiver = socket.socketpair()
@@ -69,7 +94,7 @@ class FileTests(unittest.TestCase):
     def test_scopes_and_components(self):
         for key in ["", "..", ".dir", "dir/file", "a\\b", "c:", "\0", "a\n", "x" * 256, None]:
             with self.assertRaises(Invalid):
-                component(key)
+                self.call("mkdir", name=key)
         for path in [["config"], ["input", ".."], ["uploads", "x/y"], ["output", ".buzz-trash"]]:
             with self.assertRaises(Invalid):
                 self.call("list", path=path)
@@ -187,9 +212,10 @@ class FileTests(unittest.TestCase):
                 self.assertEqual(z.read("lecture 2.wav"), b"sound")
         with self.call("download", self.rows()[1:]) as stream:
             self.assertEqual(self.receive(stream), b"sound")
-        with patch("buzz_files.MAX_ZIP", 8):
-            with self.assertRaises(Invalid):
-                self.call("zip", self.rows())
+        with (self.here / "large.wav").open("wb") as stream:
+            stream.truncate(256 * 1024 * 1024)
+        with self.assertRaises(Invalid):
+            self.call("zip", self.rows())
 
     def test_links_excluded_even_as_intermediate_folder(self):
         try:
@@ -241,5 +267,9 @@ class FileTests(unittest.TestCase):
         self.assertIn(b"403 Forbidden", post("https://other.test", request))
         result = post("https://local.test", request)
         self.assertIn(b"Cache-Control: no-store", result)
-        self.assertEqual(len(json.loads(result.split(b"\r\n\r\n")[1])["rows"]), 2)
+        self.assertIn(b"Content-Type: application/json", result)
+        report = json.loads(result.split(b"\r\n\r\n")[1])
+        self.assertEqual(len(report["rows"]), 2)
+        self.assertEqual(report["roots"], ["input", "uploads", "output"])
+        self.assertIsInstance(self.files.execute(request, serialized=True), bytes)
         self.assertIn(b"400 Bad Request", post("https://local.test", {"op": "list", "path": ["config"]}))
