@@ -9,7 +9,7 @@ import queue
 import socketserver
 import threading
 
-from buzz_files import ROOTS, Workspace, Invalid, failure, selected
+from buzz_files import ROOTS, Workspace, Invalid, failure
 
 
 def permitted(env):
@@ -36,9 +36,10 @@ class Handler(BaseHTTPRequestHandler):
         pass
 
     def respond(self, status, data):
-        with_data = isinstance(data, dict)
+        with_data = isinstance(data, (dict, bytes))
         if with_data:
-            data = json.dumps(data).encode()
+            if isinstance(data, dict):
+                data = json.dumps(data).encode()
             size = len(data)
         else:
             size = data.size
@@ -70,7 +71,7 @@ class Handler(BaseHTTPRequestHandler):
             request = json.loads(payload)
             if not isinstance(request, dict):
                 raise Invalid("Invalid request.")
-            result = self.server.workspace.execute(request)
+            result = self.server.workspace.execute(request, serialized=True)
         except (ValueError, TypeError, RecursionError, OSError) as exc:
             return self.respond(400, {"error": failure(exc)})
         self.respond(200, result)
@@ -98,14 +99,7 @@ class Reviews:
         if not future.set_running_or_notify_cancel():
             return
         try:
-            paths = []
-            with workspace.folder(parts) as parent:
-                for entry in entries:
-                    _, item = selected(parent, entry)
-                    if not item["media"]:
-                        raise Invalid("Select only recordings.")
-                    paths.append(str(workspace.roots[parts[0]].joinpath(*parts[1:], item["name"])))
-            open_batch(paths)
+            open_batch(workspace.review_paths(parts, entries))
         except Exception:
             future.set_exception(Invalid("Close other dialogs and check that the files still exist."))
         else:

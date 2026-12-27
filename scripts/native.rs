@@ -1,47 +1,9 @@
 // SPDX-License-Identifier: MIT
 // One-shot helpers. No background service, network listener or third-party crates.
 #![forbid(unsafe_code)]
-use std::{env, fs::File, io::{self, Read, Write}, net::TcpStream,
-          os::unix::process::CommandExt, process::Command, time::Duration};
+use std::{env, fs::File, io::{self, Read, Write}};
 
 fn invalid() -> io::Error { io::ErrorKind::InvalidData.into() }
-
-fn health() -> io::Result<()> {
-    // Leave managed TLS, auth and nonstandard configurations to the existing checker.
-    for (name, default) in [("BUZZ_WEB_MODE","auto"), ("SECURE_CONNECTION","0"),
-                            ("WEB_AUTHENTICATION","0"), ("BUZZ_MICROPHONE","on"),
-                            ("BUZZ_CONTAINER_READINESS","1")] {
-        if env::var(name).map_or(false, |v| v != default) {
-            return Err(Command::new("/opt/venv/bin/python")
-                       .arg("/opt/buzz/healthcheck.py").exec());
-        }
-    }
-    let port: u16 = env::var("WEB_LISTENING_PORT").unwrap_or_else(|_| "5800".into())
-        .parse().map_err(|_| invalid())?;
-    let timeout = Duration::from_secs(4);
-    let mut web = TcpStream::connect_timeout(&([127,0,0,1],port).into(),timeout)?;
-    web.set_read_timeout(Some(timeout))?;
-    web.set_write_timeout(Some(timeout))?;
-    write!(web,"GET / HTTP/1.0\r\nHost: 127.0.0.1:{}\r\nConnection: close\r\n\r\n",port)?;
-    let mut status = [0;13];
-    web.read_exact(&mut status)?;
-    if &status != b"HTTP/1.1 200 " && &status != b"HTTP/1.0 200 " { return Err(invalid()); }
-    let beat = File::open("/dev/shm/buzz-status/heartbeat.json")?;
-    if beat.metadata()?.modified()?.elapsed().map_err(|_|invalid())?.as_secs() >= 20 {
-        return Err(io::Error::new(io::ErrorKind::TimedOut,"stale desktop heartbeat"));
-    }
-    // The private Qt heartbeat writer always emits pid first. Reject schema drift.
-    let mut prefix = [0;32];
-    beat.take(32).read_exact(&mut prefix)?;
-    let pid = std::str::from_utf8(&prefix).ok()
-        .and_then(|v|v.strip_prefix("{\"pid\": ")).and_then(|s|s.split_once(','))
-        .and_then(|(p,_)|p.parse::<u32>().ok()).ok_or_else(invalid)?;
-    let mut cmd = Vec::new();
-    File::open(format!("/proc/{pid}/cmdline"))?.take(65536).read_to_end(&mut cmd)?;
-    if !cmd.split(|&c|c==0).zip(cmd.split(|&c|c==0).skip(1))
-        .any(|(a,b)|a==b"-m" && b==b"buzz") { return Err(invalid()); }
-    Ok(())
-}
 
 // ZIP uses IEEE CRC-32. Each successive slice includes one more zero byte.
 const fn crc_tables() -> [[u32; 256]; 8] {
@@ -171,7 +133,6 @@ fn archive(input: impl Read, mut out: impl Write) -> io::Result<()> {
 
 fn main() -> io::Result<()> {
     match env::args().nth(1).as_deref() {
-        Some("health") => health(),
         Some("zip") => archive(io::stdin().lock(), io::BufWriter::new(io::stdout().lock())),
         _ => Err(invalid()),
     }
