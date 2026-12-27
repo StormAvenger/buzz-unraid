@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 #![forbid(unsafe_code)]
+mod exports;
 mod files;
 mod history;
 mod launch;
@@ -204,6 +205,7 @@ fn monitor(pid: u32) {
 fn main() -> io::Result<()> {
     match env::args().nth(1).as_deref() {
         Some("files") => return files::run(),
+        Some("export") => return exports::run(),
         Some("health") => return web::health(),
         Some("init") => return web::init(),
         Some("launch") => return launch::launch(false),

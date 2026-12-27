@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 import sys
 import tempfile
-import shutil
+from native_runtime import binary
 import socket
 import subprocess
 from types import SimpleNamespace
@@ -24,17 +24,11 @@ class FileTests(unittest.TestCase):
         cls.build = tempfile.TemporaryDirectory()
         cls.addClassCleanup(cls.build.cleanup)
         cls.helper = str(Path(cls.build.name) / "buzz-native")
-        if sys.platform != "linux":
-            raise unittest.SkipTest("Workspace requires Linux directory descriptors")
-        root = Path(__file__).resolve().parents[1]
-        subprocess.run(["cargo", "build", "--locked", "--manifest-path",
-                        str(root / "scripts/runtime/Cargo.toml"), "--target-dir", cls.build.name], check=True)
-        runtime = patch("buzz_files.RUNTIME", str(Path(cls.build.name) / "debug/buzz-runtime"))
+        runtime = patch("buzz_files.RUNTIME", binary())
         runtime.start()
         cls.addClassCleanup(runtime.stop)
-        if shutil.which("rustc"):
-            subprocess.run(["rustc", "--edition", "2021", str(Path(__file__).resolve().parents[1]
-                            / "scripts/native.rs"), "-o", cls.helper], check=True)
+        subprocess.run(["rustc", "--edition", "2021", str(Path(__file__).resolve().parents[1]
+                        / "scripts/native.rs"), "-o", cls.helper], check=True)
 
     def receive(self, stream):
         out = io.BytesIO()
