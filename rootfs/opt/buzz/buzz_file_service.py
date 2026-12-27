@@ -9,7 +9,7 @@ import queue
 import socketserver
 import threading
 
-from buzz_files import ROOTS, Workspace, Invalid, failure, selected
+from buzz_files import ROOTS, Workspace, Invalid, failure
 
 
 def permitted(env):
@@ -98,14 +98,7 @@ class Reviews:
         if not future.set_running_or_notify_cancel():
             return
         try:
-            paths = []
-            with workspace.folder(parts) as parent:
-                for entry in entries:
-                    _, item = selected(parent, entry)
-                    if not item["media"]:
-                        raise Invalid("Select only recordings.")
-                    paths.append(str(workspace.roots[parts[0]].joinpath(*parts[1:], item["name"])))
-            open_batch(paths)
+            open_batch(workspace.review_paths(parts, entries))
         except Exception:
             future.set_exception(Invalid("Close other dialogs and check that the files still exist."))
         else:
