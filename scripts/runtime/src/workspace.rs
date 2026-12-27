@@ -142,6 +142,13 @@ fn execute(
     if op == "list" {
         let mut result = list(&parent, r["trash"] == true)?;
         let space = rustix::fs::statvfs(&parent).map_err(io::Error::from)?;
+        result["roots"] = Value::Array(
+            ["input", "uploads", "output"]
+                .iter()
+                .filter(|key| roots.get(**key).is_some())
+                .map(|k| json!(k))
+                .collect(),
+        );
         result["free"] = json!(space.f_bavail.saturating_mul(space.f_frsize));
         return Ok(result);
     }
@@ -213,7 +220,10 @@ pub fn run() -> io::Result<()> {
         files.clear();
         e.response()
     });
-    if files.is_empty() {
+    if result.get("rows").is_some() {
+        // Avoid rebuilding a potentially 10,000-row object graph in Qt.
+        stdout.write_all(b"L")?;
+    } else if files.is_empty() {
         stdout.write_all(b"=")?;
     } else {
         let fds: Vec<_> = files.iter().map(AsFd::as_fd).collect();
@@ -231,5 +241,6 @@ pub fn run() -> io::Result<()> {
     }
     let mut out = io::BufWriter::new(stdout);
     serde_json::to_writer(&mut out, &result)?;
+    out.write_all(b"\n")?;
     out.flush()
 }

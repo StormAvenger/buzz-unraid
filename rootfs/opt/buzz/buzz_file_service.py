@@ -36,9 +36,10 @@ class Handler(BaseHTTPRequestHandler):
         pass
 
     def respond(self, status, data):
-        with_data = isinstance(data, dict)
+        with_data = isinstance(data, (dict, bytes))
         if with_data:
-            data = json.dumps(data).encode()
+            if isinstance(data, dict):
+                data = json.dumps(data).encode()
             size = len(data)
         else:
             size = data.size
@@ -70,7 +71,7 @@ class Handler(BaseHTTPRequestHandler):
             request = json.loads(payload)
             if not isinstance(request, dict):
                 raise Invalid("Invalid request.")
-            result = self.server.workspace.execute(request)
+            result = self.server.workspace.execute(request, serialized=True)
         except (ValueError, TypeError, RecursionError, OSError) as exc:
             return self.respond(400, {"error": failure(exc)})
         self.respond(200, result)

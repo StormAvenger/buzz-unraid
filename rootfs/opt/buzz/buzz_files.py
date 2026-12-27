@@ -86,14 +86,19 @@ class Workspace:
                     if (level, kind) == (socket.SOL_SOCKET, socket.SCM_RIGHTS):
                         for fd in array("i", raw):
                             inputs.append(held.enter_context(os.fdopen(fd, "rb")))
-                if flags & socket.MSG_CTRUNC or marker not in (b"?", b"=", b"+"):
+                if flags & socket.MSG_CTRUNC or marker not in (b"?", b"=", b"+", b"L"):
                     raise Invalid("Storage worker stopped. Refresh before retrying.")
                 if marker != b"?":
                     break
                 reply.write(b"1" if self.busy() else b"0")
                 reply.flush()
             with sock.makefile("rb") as stream:
-                data = json.loads(stream.readline(32 << 20))
+                raw = stream.readline(32 << 20)
+            if not raw.endswith(b"\n"):
+                raise Invalid("Incomplete worker response. Refresh before retrying.")
+            if marker == b"L":
+                return raw
+            data = json.loads(raw)
             if "errno" in data or "error" in data:
                 raise error(data)
             if marker == b"+":
@@ -109,13 +114,13 @@ class Workspace:
     def review_paths(self, parts, entries):
         return self.request({"op": "review", "path": parts, "items": entries})["items"]
 
-    def execute(self, request):
+    def execute(self, request, *, serialized=False):
         data = self.request(request)
         if request.get("op") == "review":
             if not self.review:
                 raise Invalid("Select supported recordings.")
             self.review(request["path"], request["items"])
             return {"review": True}
-        if request.get("op") == "list":
-            data["roots"] = list(self.roots)
+        if isinstance(data, bytes) and not serialized:
+            return json.loads(data)
         return data

@@ -4,6 +4,14 @@ This page describes the current checks and their limits. Release-specific commit
 
 ## Required automated checks
 
+Use Linux amd64 with Cargo, rustc (1.75 or newer), Python 3.12 and Node.
+Run `cargo test --locked --manifest-path scripts/runtime/Cargo.toml` for the native
+runtime. The Python integration suite builds the worker in a temporary directory
+and exercises real Linux file descriptors. A non-Linux run skips those tests.
+The Docker build also tests the standalone ZIP encoder. Use anonymous volumes
+for export collision tests and check the reported monitor RSS separately from
+whole-container usage. The Rust toolchain stays in the build stage.
+
 Run `python3 scripts/check-public-files.py`, `python3 -m unittest discover -s tests -v`, and `node --test tests/test_status.mjs`. Validate Compose, the Docker build context, and guarded patches before building the Linux amd64 image. The image build runs `check-install.py` against the actual runtime: decoder imports/resampling, main window, Qt heartbeat, live-window return, preferences and export routing.
 
 Run `sh scripts/smoke-test.sh IMAGE` with disposable anonymous data. It verifies HTTP readiness, shared-memory status files, user writes and restart persistence. Publication also requires a clean-image inventory/notices, a valid scan with no HIGH or CRITICAL findings, complete matching sources, and checksums. Retain lower-severity findings in the report.

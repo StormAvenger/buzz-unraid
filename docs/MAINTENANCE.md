@@ -103,3 +103,23 @@ Buzz records through `sounddevice`, which uses Ubuntu's `libportaudio2`. That Po
 The command runs the Rust listener policy in buzz-runtime before the base init. See [network modes](WORKSPACE.md). Startup and the health probe use the same policy. ALSA forwarding depends only on the microphone switch. A second HTTPS listener depends on BUZZ_DUAL_WEB. The internal Whisper.cpp recording server is bound to loopback.
 
 The native window owns session counters in memory. The Qt heartbeat passes only the counters, phase and integer progress to the monitor. Filesystem access checks run on a background thread once per minute so unavailable mounts cannot block the monitor loop. Neither storage state nor task counts enter diagnostic downloads. A completed browser transfer offers the native Ctrl+Alt+U shortcut, with the user choosing files. No extra task database or write endpoint is involved.
+
+## Native runtime
+
+The Rust crate in scripts/runtime handles listener policy, process readiness,
+Vulkan selection, the background monitor, history, workspace operations and
+publication of staged exports. The ZIP encoder lives in scripts/native.rs.
+Regenerate Cargo.lock only for reviewed crate changes. Build with the lockfile
+and retain the crate notices in the final image.
+
+The HTTP adapter checks origin, method and request size before starting a worker.
+It supplies allowed mounts separately from browser input. Rust pins directories,
+checks each selection and asks Qt about active jobs before each destructive
+operation. Its private socket uses one-byte markers for busy queries, results,
+serialized listings and descriptor transfers. A successful download returns
+open descriptors via SCM_RIGHTS. No user-selected path is passed in argv.
+The Qt thread checks media selection again before opening the review dialog.
+
+The Python callbacks integrate with Buzz, Qt, PyTorch and CTranslate2. The TLS
+adapter probes loopback only. Browser controls use noVNC's JavaScript and DOM
+interfaces. Host build and release utilities remain independent of the runtime.

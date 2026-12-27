@@ -172,7 +172,9 @@ fn list(parent: &Path, trash: bool) -> Result<Value> {
             Err(_) => skipped += 1,
         }
     }
-    Ok(json!({"rows":rows,"skipped":skipped}))
+    let mut result = json!({"skipped":skipped});
+    result["rows"] = Value::Array(rows);
+    Ok(result)
 }
 fn unique() -> io::Result<String> {
     let mut bytes = [0u8; 16];
