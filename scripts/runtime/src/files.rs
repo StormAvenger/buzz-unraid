@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-use super::{env, fs, io, json, OFlags, OpenOptions, OpenOptionsExt, Path, Read, Value, Write};
+use super::{fs, io, json, OFlags, OpenOptions, OpenOptionsExt, Path, Read, Value, Write};
 use rustix::{
     fs::{copy_file_range, renameat_with, RenameFlags, CWD},
     io::Errno,
@@ -98,7 +98,7 @@ fn describe(path: &Path, key: &str) -> Result<Value> {
         json!({"name":name,"key":key,"stamp":stamp(name,&m),"folder":m.is_dir(),"size":if m.is_dir(){0}else{m.len()},"modified":m.mtime(),"ext":ext,"media":media,"preview":preview}),
     )
 }
-// Keep every ancestor open while operating on its child. Never resolve user paths
+// Pin each parent until its child is open. Never resolve user paths
 // through symlinks, including the hidden trash directory and individual slots.
 struct Dir(File);
 impl Dir {
@@ -172,7 +172,9 @@ fn list(parent: &Path, trash: bool) -> Result<Value> {
             Err(_) => skipped += 1,
         }
     }
-    Ok(json!({"rows":rows,"skipped":skipped}))
+    let mut result = json!({"skipped":skipped});
+    result["rows"] = Value::Array(rows);
+    Ok(result)
 }
 fn unique() -> io::Result<String> {
     let mut bytes = [0u8; 16];
@@ -365,35 +367,9 @@ fn change(parent: &Path, target: &Path, r: &Value) -> Result<Value> {
     }
     Ok(json!({}))
 }
-pub fn run() -> io::Result<()> {
-    let dir = |i| {
-        env::args()
-            .nth(i)
-            .and_then(|s| s.parse::<u32>().ok())
-            .filter(|n| *n >= 3)
-            .map(|n| PathBuf::from(format!("/proc/self/fd/{n}")))
-            .ok_or(io::ErrorKind::InvalidInput)
-    };
-    let parent = dir(2)?;
-    let target = dir(3)?;
-    let mut stdin = io::stdin().lock();
-    let mut stdout = io::BufWriter::new(io::stdout().lock());
-    for _ in 0..200 {
-        let mut buf = Vec::new();
-        if stdin.by_ref().take(131073).read_until(b'\n', &mut buf)? == 0 {
-            break;
-        }
-        if buf.len() > 131072 || buf.last() != Some(&b'\n') {
-            return Err(io::ErrorKind::InvalidData.into());
-        }
-        let request: Value = serde_json::from_slice(&buf)?;
-        let result = change(&parent, &target, &request).unwrap_or_else(Failure::response);
-        serde_json::to_writer(&mut stdout, &result)?;
-        stdout.write_all(b"\n")?;
-        stdout.flush()?;
-    }
-    Ok(())
-}
+#[path = "workspace.rs"]
+mod workspace;
+pub use workspace::run;
 
 #[cfg(test)]
 #[path = "file_tests.rs"]
