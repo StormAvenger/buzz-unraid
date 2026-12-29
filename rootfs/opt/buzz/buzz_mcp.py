@@ -34,6 +34,16 @@ class Endpoint(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(data)
 
+    def do_GET(self):
+        # Only nginx's internal auth subrequest uses this path. POST checks
+        # again in case credentials were rotated between the two requests.
+        bridge = self.server.bridge
+        policy = bridge.policy
+        auth = self.headers.get_all("Authorization", [])
+        if self.path == "/verify" and policy and len(auth) == 1 and bridge.authorized(policy, auth[0]):
+            return self.reply(204)
+        self.reply(401)
+
     def do_POST(self):
         bridge = self.server.bridge
         policy = bridge.policy
@@ -126,13 +136,15 @@ class Bridge:
                 policy = dict(digest=sha256(token.encode()).hexdigest(),
                               read=request.get("read") is True,
                               submit=request.get("submit") is True)
-                with tempfile.NamedTemporaryFile(dir=self.config.parent, delete=False) as f:
+                with tempfile.NamedTemporaryFile(mode="w", dir=self.config.parent, delete=False) as f:
                     temp = Path(f.name)
-                try:
-                    temp.write_text(json.dumps(policy))
-                    temp.replace(self.config)
-                finally:
-                    temp.unlink(missing_ok=True)
+                    try:
+                        json.dump(policy, f)
+                        f.flush()
+                        os.fsync(f.fileno())
+                        temp.replace(self.config)
+                    finally:
+                        temp.unlink(missing_ok=True)
                 self.policy = policy
                 result["token"] = token
         current = self.policy or {}

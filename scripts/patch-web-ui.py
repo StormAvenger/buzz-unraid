@@ -16,8 +16,18 @@ if is-bool-val-false "${SECURE_CONNECTION:-0}" && [ "${BUZZ_MICROPHONE_MANAGED:-
     ("../base/etc/nginx/default_site.conf", "\troot /opt/noVNC;", """\troot /opt/noVNC;
     # MCP clients use bearer auth on a dedicated socket. Never route these
     # requests to the desktop or the settings/file-management handler.
+    location = /buzz-mcp-verify {
+        internal;
+        access_log off;
+        proxy_method GET;
+        proxy_pass_request_body off;
+        proxy_set_header Content-Length "";
+        proxy_set_header Cookie "";
+        proxy_set_header Authorization $http_authorization;
+        proxy_pass http://unix:/dev/shm/buzz-status/mcp.sock:/verify;
+    }
     location = /mcp {
-        auth_request off;
+        auth_request /buzz-mcp-verify;
         if ($request_method != POST) { return 405; }
         if ($http_origin != "") { return 403; }
         access_log off;

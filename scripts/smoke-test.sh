@@ -16,7 +16,7 @@ trap cleanup EXIT INT TERM
 docker create --name "$buzz_name" --platform linux/amd64 \
     -p 127.0.0.1::5800 --shm-size=1g \
     -v /config -v /uploads -v /output \
-    -e BUZZ_FORCE_CPU=true "$buzz_image" >/dev/null
+    -e BUZZ_MCP_ALLOWED=1 -e BUZZ_FORCE_CPU=true "$buzz_image" >/dev/null
 buzz_created=1
 wait_healthy() {
     buzz_attempt=0
@@ -103,6 +103,42 @@ except HTTPError as error:
     assert error.code == 405
 else:
     raise AssertionError("workspace accepted GET")
+# Exercise the actual nginx -> MCP socket -> Rust path, with no user files.
+def mcp(method, params, token, expected=200, **extra):
+    message = {"jsonrpc":"2.0","method":method,"params":params}
+    if expected != 202:
+        message["id"] = 1
+    headers = {"Content-Type":"application/json","Authorization":"Bearer " + token,
+               "Accept":"application/json, text/event-stream", **extra}
+    try:
+        with urlopen(Request(origin + "/mcp", data=json.dumps(message).encode(),
+                             headers=headers), timeout=10) as response:
+            assert response.status == expected
+            if expected == 200:
+                return json.load(response)
+    except HTTPError as error:
+        assert error.code == expected
+assert not files(origin, action="mcp", operation="status")["enabled"]
+mcp("tools/list", {}, "invalid", 401)
+key = files(origin, action="mcp", operation="rotate", read=True, submit=True)["token"]
+mcp("tools/list", {}, "invalid", 401)
+mcp("tools/list", {}, key, 403, Origin=origin)
+assert mcp("initialize", {"protocolVersion":"2025-06-18"}, key)["result"]["protocolVersion"] == "2025-06-18"
+mcp("notifications/initialized", {}, key, 202)
+assert len(mcp("tools/list", {}, key)["result"]["tools"]) == 8
+assert not mcp("tools/call", {"name":"buzz_queue"}, key)["result"]["isError"]
+assert not mcp("tools/call", {"name":"buzz_list_models"}, key)["result"]["isError"]
+target.write_text("synthetic transcript")
+args = {"name":"buzz_get_transcript","arguments":{"file":target.name}}
+result = mcp("tools/call", args, key)["result"]
+assert json.loads(result["content"][0]["text"])["text"] == "synthetic transcript"
+target.unlink()
+new_key = files(origin, action="mcp", operation="rotate", read=False, submit=False)["token"]
+mcp("tools/list", {}, key, 401)
+assert mcp("tools/call", args, new_key)["error"]["code"] == -32602
+assert not files(origin, action="mcp", operation="disable")["enabled"]
+mcp("tools/list", {}, new_key, 401)
+print("PASS: MCP handshake, authentication, discovery, transcript and revocation")
 # Exercise actual native streaming, including the old spill boundary and UTF-8.
 import io, zipfile
 fixtures = {"sample-ø.txt": b"text", "empty.txt": b"", "large.wav": b"abc123" * 800000}
