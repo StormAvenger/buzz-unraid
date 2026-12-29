@@ -49,6 +49,28 @@ toolbar.innerHTML = `
                 <button type="button" id="buzz-transfer" disabled>Transfer files</button>
                 <button type="button" id="buzz-screen">Fullscreen</button>
             </div>
+            <details id="buzz-mcp">
+                <summary>AI integrations · MCP</summary>
+                <p id="buzz-mcp-status" role="status"></p>
+                <div id="buzz-mcp-controls" hidden>
+                    <p>Only connect trusted agents. Their model providers may receive filenames and transcript text. Use HTTPS or an isolated network.</p>
+                    <label><input id="buzz-mcp-read" type="checkbox"> Read exported transcripts</label><br>
+                    <label><input id="buzz-mcp-submit" type="checkbox"> List recordings and submit local jobs</label>
+                    <p>Queue and GPU status are included. Agents cannot delete files or cancel jobs.</p>
+                    <div class="buzz-actions">
+                        <button type="button" id="buzz-mcp-save">Enable MCP</button>
+                        <button type="button" id="buzz-mcp-off">Disable</button>
+                    </div>
+                    <div id="buzz-mcp-connect" hidden>
+                        <p>Run in Hermes. Choose bearer authentication and paste the key when prompted.</p>
+                        <input aria-label="Hermes command" id="buzz-mcp-command" readonly>
+                        <button type="button" id="buzz-mcp-copy">Copy command</button>
+                        <label id="buzz-mcp-secret" hidden>Copy this key now. It appears only once.
+                            <input autocomplete="off" id="buzz-mcp-key" readonly>
+                        </label>
+                    </div>
+                </div>
+            </details>
             <h3>Storage</h3>
             <div id="buzz-storage"></div>
             <details><summary>How to transcribe a file</summary>
@@ -92,6 +114,66 @@ let mode = null;
 let pendingFiles = null;
 const byId = id => document.getElementById('buzz-' + id);
 const panel = byId('panel');
+function setupMcp() {
+    const field = name => byId('mcp-' + name);
+    const section = byId('mcp');
+    const status = field('status');
+    const clear = () => {
+        field('key').value = '';
+        field('secret').hidden = true;
+    };
+    let sequence = 0;
+    async function change(operation) {
+        const ticket = ++sequence;
+        clear();
+        field('controls').hidden = true;
+        status.textContent = 'Checking MCP settings…';
+        try {
+            const res = await fetch('./buzz-files', {
+                method: 'POST', cache: 'no-store',
+                headers: {'Content-Type':'application/json', 'X-Buzz-Files':'1'},
+                body: JSON.stringify({action:'mcp', operation,
+                    read:field('read').checked, submit:field('submit').checked})
+            });
+            if (!res.ok) throw new Error();
+            const data = await res.json();
+            if (sequence !== ticket || !panel.open || !section.open) return;
+            if (!data.ready) {
+                status.textContent = 'Enable web authentication or set BUZZ_MCP_ALLOWED=1 on a trusted network, then check storage permissions.';
+                return;
+            }
+            field('controls').hidden = false;
+            field('read').checked = data.read;
+            field('submit').checked = data.submit;
+            field('save').textContent = data.enabled ? 'Save and rotate key' : 'Enable MCP';
+            field('off').hidden = field('connect').hidden = !data.enabled;
+            status.textContent = data.enabled ? 'Enabled. Saving revokes the previous key.' : 'Off';
+            if (data.token) {
+                field('key').value = data.token;
+                field('secret').hidden = false;
+            }
+        } catch {
+            if (sequence === ticket) status.textContent = 'Could not verify settings. Reopen this section to check.';
+        }
+    }
+    field('command').value = 'hermes mcp add buzz --url ' + location.origin + '/mcp';
+    field('copy').onclick = async () => {
+        const command = field('command');
+        command.select();
+        try {
+            await navigator.clipboard.writeText(command.value);
+            status.textContent = 'Command copied.';
+        } catch { status.textContent = 'Copy the selected command manually.'; }
+    };
+    field('save').onclick = () => change('rotate');
+    field('off').onclick = () => change('disable');
+    section.ontoggle = () => {
+        if (section.open) change('status');
+        else clear();
+    };
+    panel.addEventListener('close', () => { section.open = false; clear(); });
+}
+setupMcp();
 const review = document.createElement('button');
 review.type = 'button';
 review.textContent = 'Review uploads';

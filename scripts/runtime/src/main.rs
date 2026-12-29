@@ -204,6 +204,7 @@ fn monitor(pid: u32) {
 }
 fn main() -> io::Result<()> {
     match env::args().nth(1).as_deref() {
+        Some("mcp") => return files::mcp::run(),
         Some("files") => return files::run(),
         Some("export") => return exports::run(),
         Some("health") => return web::health(),

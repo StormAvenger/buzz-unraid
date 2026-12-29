@@ -20,7 +20,7 @@ RUN rustc --edition 2021 -C opt-level=3 -C strip=symbols -C panic=abort /tmp/nat
     && cp /usr/share/doc/rustc/copyright /tmp/rust-copyright
 
 FROM ${DEPS_IMAGE} AS runtime
-ARG IMAGE_VERSION=0.5.5-rc.1
+ARG IMAGE_VERSION=0.6.0-rc.1
 ARG SOURCE_REVISION=unknown
 ARG DEPENDENCY_KEY
 ARG DEPENDENCY_SOURCES

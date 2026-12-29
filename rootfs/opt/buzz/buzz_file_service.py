@@ -71,7 +71,10 @@ class Handler(BaseHTTPRequestHandler):
             request = json.loads(payload)
             if not isinstance(request, dict):
                 raise Invalid("Invalid request.")
-            result = self.server.workspace.execute(request, serialized=True)
+            if request.get("action") == "mcp":
+                result = self.server.mcp.configure(request)
+            else:
+                result = self.server.workspace.execute(request, serialized=True)
         except (ValueError, TypeError, RecursionError, OSError) as exc:
             return self.respond(400, {"error": failure(exc)})
         self.respond(200, result)
@@ -136,9 +139,12 @@ def install(application, window, state):
     sock.unlink(missing_ok=True)
     server = Server(str(sock), Handler)
     server.workspace = workspace
+    from buzz_mcp import Bridge
+    server.mcp = Bridge(roots, window, state)
     sock.chmod(0o666)  # nginx may run with a distinct uid inside this container
     timer = QTimer(application)
     timer.timeout.connect(lambda: reviews.deliver(workspace, open_batch))
+    timer.timeout.connect(server.mcp.deliver)
     timer.start(200)
     application._buzz_review_timer = timer
     threading.Thread(target=server.serve_forever, daemon=True, name="buzz-files").start()

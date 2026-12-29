@@ -9,6 +9,7 @@ OUTCOMES = ("finished", "failed", "cancelled", "skipped")
 class Jobs:
     def __init__(self):
         self.pending = set()
+        self.remote = {}  # Recent MCP jobs only. Never part of diagnostics.
         self.export_warnings = 0
         self.started = None
         self.active = None
@@ -49,6 +50,8 @@ class Jobs:
         else:
             return
         self.totals[outcome] += 1
+        if str(uid) in self.remote:
+            self.remote[str(uid)] = outcome
 
     def snapshot(self):
         elapsed = int(time.monotonic() - self.started) if self.started is not None else 0

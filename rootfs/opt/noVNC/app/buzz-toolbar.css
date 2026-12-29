@@ -310,3 +310,14 @@
     #buzz-toolbar nav > button { flex: 1 1 auto; }
     #buzz-toolbar nav > button i { display: none; }
 }
+
+#buzz-mcp { margin: 1rem 0; }
+#buzz-mcp summary { cursor: pointer; font-weight: 600; }
+#buzz-mcp label { line-height: 1.7; }
+#buzz-mcp-connect input {
+    box-sizing: border-box;
+    width: 100%;
+    margin: .4rem 0;
+    padding: .5rem;
+    font-family: monospace;
+}

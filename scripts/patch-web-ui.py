@@ -14,6 +14,20 @@ if is-bool-val-false "${SECURE_CONNECTION:-0}" && [ "${BUZZ_MICROPHONE_MANAGED:-
 
     // File-manager downloads are large, one-off GETs; do not cache them."""),
     ("../base/etc/nginx/default_site.conf", "\troot /opt/noVNC;", """\troot /opt/noVNC;
+    # MCP clients use bearer auth on a dedicated socket. Never route these
+    # requests to the desktop or the settings/file-management handler.
+    location = /mcp {
+        auth_request off;
+        if ($request_method != POST) { return 405; }
+        if ($http_origin != "") { return 403; }
+        access_log off;
+        client_max_body_size 16k;
+        client_body_buffer_size 16k;
+        proxy_set_header Cookie "";
+        proxy_set_header Authorization $http_authorization;
+        proxy_read_timeout 20s;
+        proxy_pass http://unix:/dev/shm/buzz-status/mcp.sock:/mcp;
+    }
     # Inherit the server's auth_request. No external port or arbitrary URI forwarding.
     location = /buzz-files {
         if ($request_method != POST) { return 405; }
