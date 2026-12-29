@@ -10,7 +10,7 @@
   <ReadMe>https://github.com/StormAvenger/buzz-unraid#readme</ReadMe>
   <License>https://github.com/StormAvenger/buzz-unraid/blob/main/LICENSE</License>
   <Requires>NVIDIA Driver plugin, a compatible NVIDIA GPU, and an amd64 Unraid server. Single-user desktop; use on a trusted local network or VPN.</Requires>
-  <Overview>Transcribe audio and video with Buzz in your browser. Choose your Input folder and Output folder, then click Apply. Everything else is prefilled. After installation, click the Buzz icon and choose WebUI. In Buzz, click + and open your recordings from /input; transcripts and subtitles are saved to /output. Requires the Unraid NVIDIA Driver plugin with a working NVIDIA GPU. Settings, downloaded models, and browser uploads are saved automatically. For use on your local network or VPN.</Overview>
+  <Overview>Transcribe audio and video on your Unraid server and export plain text (TXT) or timed subtitles (SRT and VTT). Open Buzz in a browser to upload recordings or select files from your read-only Input folder. Queue multiple files, monitor progress and download results, or access them directly in your Output share. Local models can run offline after download. This template uses NVIDIA acceleration and follows the stable image tag (latest). To check the installed Buzz and container versions, open Diagnostics in the Buzz WebUI.</Overview>
   <Category>Tools:Utilities</Category>
   <WebUI>http://[IP]:[PORT:5800]/</WebUI>
   <TemplateURL>https://raw.githubusercontent.com/StormAvenger/buzz-unraid/main/templates/buzz.xml</TemplateURL>
