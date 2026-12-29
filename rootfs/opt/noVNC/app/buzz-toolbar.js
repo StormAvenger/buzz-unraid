@@ -24,11 +24,11 @@ toolbar.innerHTML = `
                 <button type="button" id="buzz-mic" aria-pressed="false">Send audio</button>
             </div>
         </details>
-        <button id="buzz-more" type="button" aria-haspopup="dialog">Options</button>
+        <button id="buzz-more" type="button" aria-haspopup="dialog">Settings</button>
     </nav>
     <dialog id="buzz-panel" aria-labelledby="buzz-heading">
         <div class="buzz-panel-head">
-            <h2 id="buzz-heading">Options</h2>
+            <h2 id="buzz-heading">Settings</h2>
             <button id="buzz-close" type="button" aria-label="Close panel">Close</button>
         </div>
         <section id="buzz-progress">
@@ -41,25 +41,27 @@ toolbar.innerHTML = `
             <label class="buzz-notify"><input type="checkbox" id="buzz-notify"> Show new completions in the tab title</label>
         </section>
         <section id="buzz-settings">
-            <h3>Transcription</h3>
-            <p id="buzz-engine"></p>
-            <div class="buzz-actions">
-                <button type="button" id="buzz-import" disabled>Review uploads</button>
-                <button type="button" id="buzz-home" disabled>Return to main page</button>
-                <button type="button" id="buzz-transfer" disabled>Transfer files</button>
-                <button type="button" id="buzz-screen">Fullscreen</button>
-            </div>
+            <details open><summary>Transcription &amp; display</summary>
+                <p id="buzz-engine"></p>
+                <div class="buzz-actions">
+                    <button type="button" id="buzz-import" disabled>Review uploads</button>
+                    <button type="button" id="buzz-home" disabled>Return to main page</button>
+                    <button type="button" id="buzz-transfer" disabled>Transfer files</button>
+                    <button type="button" id="buzz-screen">Fullscreen</button>
+                </div>
+            </details>
             <details id="buzz-mcp">
-                <summary>AI integrations · MCP</summary>
+                <summary>AI integrations <span id="buzz-mcp-badge">MCP</span></summary>
                 <p id="buzz-mcp-status" role="status"></p>
                 <div id="buzz-mcp-controls" hidden>
-                    <p>Only connect trusted agents. Their model providers may receive filenames and transcript text. Use HTTPS or an isolated network.</p>
+                    <label class="buzz-switch"><input id="buzz-mcp-enabled" type="checkbox" role="switch"> Enable MCP for Hermes and other agents</label>
+                    <p>Anyone with access to this desktop can create a key. Trusted agents may send filenames and text to their model provider. Use HTTPS or a private network.</p>
                     <label><input id="buzz-mcp-read" type="checkbox"> Read exported transcripts</label><br>
                     <label><input id="buzz-mcp-submit" type="checkbox"> List recordings and submit local jobs</label>
                     <p>Queue and GPU status are included. Agents cannot delete files or cancel jobs.</p>
                     <div class="buzz-actions">
-                        <button type="button" id="buzz-mcp-save">Enable MCP</button>
-                        <button type="button" id="buzz-mcp-off">Disable</button>
+                        <button type="button" id="buzz-mcp-save">Save permissions</button>
+                        <button type="button" id="buzz-mcp-rotate">Rotate key</button>
                     </div>
                     <div id="buzz-mcp-connect" hidden>
                         <p>Run in Hermes. Choose bearer authentication and paste the key when prompted.</p>
@@ -71,23 +73,25 @@ toolbar.innerHTML = `
                     </div>
                 </div>
             </details>
-            <h3>Storage</h3>
-            <div id="buzz-storage"></div>
+            <details><summary>Storage</summary>
+                <div id="buzz-storage"></div>
+            </details>
             <details><summary>How to transcribe a file</summary>
             <p>Upload or drop recordings. Open Files, select recordings, then choose Transcribe to review settings in Buzz. If folder watch already picked them up, close the transfer instead. Choose Results inside Files to download exports.</p></details>
-            <h3>Diagnostics</h3>
-            <p id="buzz-version"></p>
-            <p>Anyone connected shares this desktop. Keep it on a trusted network. Diagnostics exclude names, media and task counts.</p>
-            <p id="buzz-history-state"></p>
-            <p>Download a filtered JSON file directly to this browser. Nothing is sent automatically.</p>
-            <div class="buzz-actions" id="buzz-tools">
-                <button type="button" id="buzz-download-status">Download status</button>
-                <button type="button" id="buzz-download-history">Download with history</button>
-            </div>
-            <p id="buzz-history-help">History adds up to 40 recent events across sessions with relative times.</p>
-            <details id="buzz-preview"><summary>Preview filtered reports</summary>
-                <label><input type="checkbox" id="buzz-include-history"> Include history in preview</label>
-                <pre id="buzz-report"></pre>
+            <details><summary>Diagnostics</summary>
+                <p id="buzz-version"></p>
+                <p>Anyone connected shares this desktop. Keep it on a trusted network. Diagnostics exclude names, media and task counts.</p>
+                <p id="buzz-history-state"></p>
+                <p>Download a filtered JSON file directly to this browser. Nothing is sent automatically.</p>
+                <div class="buzz-actions" id="buzz-tools">
+                    <button type="button" id="buzz-download-status">Download status</button>
+                    <button type="button" id="buzz-download-history">Download with history</button>
+                </div>
+                <p id="buzz-history-help">History adds up to 40 recent events across sessions with relative times.</p>
+                <details id="buzz-preview"><summary>Preview filtered reports</summary>
+                    <label><input type="checkbox" id="buzz-include-history"> Include history in preview</label>
+                    <pre id="buzz-report"></pre>
+                </details>
             </details>
         </section>
     </dialog>
@@ -125,7 +129,7 @@ function setupMcp() {
     let sequence = 0;
     async function change(operation) {
         const ticket = ++sequence;
-        clear();
+        if (operation !== 'permissions') clear();
         field('controls').hidden = true;
         status.textContent = 'Checking MCP settings…';
         try {
@@ -137,18 +141,21 @@ function setupMcp() {
             });
             if (!res.ok) throw new Error();
             const data = await res.json();
-            if (sequence !== ticket || !panel.open || !section.open) return;
+            if (sequence !== ticket || !panel.open) return;
+            field('badge').textContent = data.ready ? (data.enabled ? 'On' : 'Off') : 'Blocked';
+            field('badge').classList.toggle('active', Boolean(data.enabled));
             if (!data.ready) {
-                status.textContent = 'Enable web authentication or set BUZZ_MCP_ALLOWED=1 on a trusted network, then check storage permissions.';
+                status.textContent = 'Disabled by the Docker administrator. Allow AI integrations (MCP) in the container settings to unlock this feature.';
                 return;
             }
             field('controls').hidden = false;
             field('read').checked = data.read;
             field('submit').checked = data.submit;
-            field('save').textContent = data.enabled ? 'Save and rotate key' : 'Enable MCP';
-            field('off').hidden = field('connect').hidden = !data.enabled;
-            status.textContent = data.enabled ? 'Enabled. Saving revokes the previous key.' : 'Off';
-            if (data.token) {
+            field('enabled').checked = data.enabled;
+            field('save').hidden = field('rotate').hidden = field('connect').hidden = !data.enabled;
+            status.textContent = operation === 'permissions' ? 'Permissions saved. Refresh tools in your agent.' :
+                data.enabled ? 'Enabled. Turning off revokes the key.' : 'Off. Choose permissions before enabling.';
+            if (data.token && section.open) {
                 field('key').value = data.token;
                 field('secret').hidden = false;
             }
@@ -165,15 +172,18 @@ function setupMcp() {
             status.textContent = 'Command copied.';
         } catch { status.textContent = 'Copy the selected command manually.'; }
     };
-    field('save').onclick = () => change('rotate');
-    field('off').onclick = () => change('disable');
-    section.ontoggle = () => {
-        if (section.open) change('status');
-        else clear();
+    field('enabled').onchange = () => change(field('enabled').checked ? 'rotate' : 'disable');
+    field('save').onclick = () => change('permissions');
+    field('rotate').onclick = () => {
+        if (window.confirm('Revoke the current key and issue a new one? All connected agents will need the new key.')) change('rotate');
     };
-    panel.addEventListener('close', () => { section.open = false; clear(); });
+    section.ontoggle = () => { if (!section.open) clear(); };
+    panel.addEventListener('close', () => {
+        if (!panel.open) { ++sequence; section.open = false; clear(); }
+    });
+    return () => change('status');
 }
-setupMcp();
+const refreshMcp = setupMcp();
 const review = document.createElement('button');
 review.type = 'button';
 review.textContent = 'Review uploads';
@@ -211,12 +221,13 @@ function applyFilter() {
 filter.addEventListener('input', applyFilter);
 
 function openPanel(jobs) {
-    byId('heading').textContent = jobs ? 'Session jobs' : 'Options';
+    byId('heading').textContent = jobs ? 'Session jobs' : 'Settings';
     byId('progress').hidden = !jobs;
     byId('settings').hidden = jobs;
     byId('preview').open = false;
     byId('include-history').checked = false;
     panel.showModal();
+    if (!jobs) refreshMcp();
     panel.scrollTop = 0;
 }
 byId('more').onclick = () => openPanel(false);

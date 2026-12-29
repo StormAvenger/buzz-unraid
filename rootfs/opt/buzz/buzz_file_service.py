@@ -144,7 +144,8 @@ def install(application, window, state):
     sock.chmod(0o666)  # nginx may run with a distinct uid inside this container
     timer = QTimer(application)
     timer.timeout.connect(lambda: reviews.deliver(workspace, open_batch))
-    timer.timeout.connect(server.mcp.deliver)
+    if server.mcp.allowed:
+        timer.timeout.connect(server.mcp.deliver)
     timer.start(200)
     application._buzz_review_timer = timer
     threading.Thread(target=server.serve_forever, daemon=True, name="buzz-files").start()

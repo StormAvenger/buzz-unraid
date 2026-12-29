@@ -40,8 +40,8 @@ Everything else is prefilled under **Show more settings**.
 2. Wait for confirmation. Select **Review uploads** to open Buzz in `/uploads`, select the recordings, then confirm the engine and output settings. If folder watch picked them up already, close the transfer window instead. The **+** button still remembers your chosen folder.
 3. Open **Jobs** for this session's counts and reported progress. The timer shows elapsed work. If an automatic export fails, check the Jobs warning and save again from history. Automatic files with duplicate names get a numbered suffix. Optional background tab notifications contain no filenames.
 4. Open **Files → Results** and filter by name or format to download a TXT, SRT or VTT file. Output is also available on the mapped share.
-5. **Options** offers storage checks, fullscreen, file management, help and a preview of the local diagnostic report. Deleting files is permanent. The input mount stays read-only.
-6. Choose **Options / Return to main page** to close a live window after confirming. File jobs keep running.
+5. **Settings → AI integrations** lets you enable MCP without editing Docker. The advanced Unraid switch can block it completely. **Settings** also offers storage checks, fullscreen, file management, help and a preview of the local diagnostic report. Deleting files is permanent. The input mount stays read-only.
+6. Choose **Settings / Transcription & display / Return to main page** to close a live window after confirming. File jobs keep running.
 
 See [installation profiles, listener modes and testing](docs/WORKSPACE.md) for this release candidate.
 
@@ -97,7 +97,7 @@ Back up appdata before upgrading. Keep the previous image tag and its matching b
     https://raw.githubusercontent.com/StormAvenger/buzz-unraid/main/templates/buzz.xml
   ```
 
-For more information about a problem, open **Options → Diagnostics** and review before saving.
+For more information about a problem, open **Settings → Diagnostics** and review before saving.
 
 ## Security & privacy
 
@@ -136,7 +136,7 @@ Subsequent urgent saves are limited to one per ten seconds. A sudden crash may
 lose pending events or short jobs between samples. Check the Support status
 for write failures. To erase retained history, stop Buzz and remove only that file.
 
-In Options → Diagnostics, Download status saves a filtered snapshot immediately.
+In Settings → Diagnostics, Download status saves a filtered snapshot immediately.
 Download with history includes recent events. Expand Preview filtered reports to inspect either format.
 Attach it manually to an issue if comfortable. No automatic uploads. Anyone with
 desktop access can see recent filtered activity, including relative timing.

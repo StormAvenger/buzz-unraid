@@ -80,6 +80,12 @@ class CompatibilityTests(unittest.TestCase):
 
 
 class UnraidTemplateTests(unittest.TestCase):
+    def test_mcp_master_switch(self):
+        for path in ("templates/buzz.xml", "scripts/early-access.xml.in"):
+            item = ET.parse(ROOT / path).find("./Config[@Target='BUZZ_MCP_ALLOWED']")
+            self.assertEqual(item.attrib["Default"], "on|off")
+            self.assertEqual(item.text, "on")
+
     def test_safe_storage_and_web_shortcut(self):
         root = ET.parse(ROOT / "scripts/early-access.xml.in").getroot()
         self.assertEqual(root.findtext("WebUI"), "http://[IP]:[PORT:5800]/")

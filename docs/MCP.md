@@ -4,8 +4,8 @@ MCP is optional and off by default. Buzz serves stateless Streamable HTTP at the
 
 ## Setup
 
-1. Use the authenticated desktop (recommended), or explicitly set `BUZZ_MCP_ALLOWED=1` on a private, isolated deployment. Keep the file manager enabled. Anyone with desktop access can issue or revoke an agent key. Use trusted HTTPS before sending credentials across a network. Keep this route private.
-2. In **Options → AI integrations · MCP**, choose transcript access and/or recording submission. Click **Enable MCP**. Keep the panel open until you have copied the one-time key.
+1. Open Buzz on a trusted network. No Docker changes are required on a standard installation. Keep the file manager enabled. Anyone with desktop access can issue or revoke an agent key. Use desktop authentication and trusted HTTPS when sending credentials across a network.
+2. In **Settings → AI integrations**, choose permissions and turn on **Enable MCP**. Keep the panel open until you have copied the one-time key.
 3. Copy the command into Hermes. An example for an internal Docker network is `hermes mcp add buzz --url http://buzz-transcription:5800/mcp`. Replace the host with one reachable from the Hermes container. A loopback URL points to Hermes itself. For HTTPS, use a hostname and certificate trusted by the client. A reverse proxy must forward Authorization, preserve Host for settings and route /mcp without interactive login redirects.
 4. Select bearer authentication, paste the key at the secret prompt, choose tools, then start a new session or run `/reload mcp`. Check with `hermes mcp test buzz`. Do not paste keys into chat or command history.
 
@@ -25,7 +25,7 @@ Only an idle queue accepts a submission. Jobs use the existing local Faster Whis
 
 Requests are limited to 16 KiB. One socket worker processes requests serially. A short-lived Rust helper validates each authenticated request. Listings return up to 32 files per page in filesystem order. Re-list after folder changes. Transcript chunks contain at most 16 KiB of UTF-8. Pass the returned next offset until null. These limits do not cap the model's own RAM or VRAM.
 
-**Save and rotate key** invalidates the previous key for all clients. Reconnect them to use changed permissions. **Disable** removes the saved hash and permission settings. Already submitted jobs continue. Only the digest and permission flags persist in appdata. Disabling the host opt-in alone can leave those settings available for a later restart.
+**Save permissions** keeps the current key. Reload MCP in your agent after changing access. **Rotate key** invalidates the previous key for all clients. Reconnect them with the new key. Turning off the switch in Buzz removes the saved hash and permission settings. Already submitted jobs continue. Only the digest and permission flags persist in appdata. The Unraid advanced setting **Allow AI integrations (MCP)** defaults to on. Set it to off (`BUZZ_MCP_ALLOWED=off`) to block MCP even with web login or a saved key. A blocked installation shows the reason in Settings and starts no MCP worker. Restoring the Docker setting restores saved preferences, including a previously enabled key. To permanently revoke that key, turn off MCP inside Buzz before blocking it in Docker.
 
 ## Disposable validation
 

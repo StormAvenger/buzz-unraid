@@ -27,6 +27,7 @@ if is-bool-val-false "${SECURE_CONNECTION:-0}" && [ "${BUZZ_MICROPHONE_MANAGED:-
         proxy_pass http://unix:/dev/shm/buzz-status/mcp.sock:/verify;
     }
     location = /mcp {
+        if (!-f /dev/shm/buzz-status/mcp.enabled) { return 404; }
         auth_request /buzz-mcp-verify;
         if ($request_method != POST) { return 405; }
         if ($http_origin != "") { return 403; }

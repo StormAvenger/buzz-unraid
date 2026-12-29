@@ -16,7 +16,7 @@ trap cleanup EXIT INT TERM
 docker create --name "$buzz_name" --platform linux/amd64 \
     -p 127.0.0.1::5800 --shm-size=1g \
     -v /config -v /uploads -v /output \
-    -e BUZZ_MCP_ALLOWED=1 -e BUZZ_FORCE_CPU=true "$buzz_image" >/dev/null
+    -e BUZZ_FORCE_CPU=true "$buzz_image" >/dev/null
 buzz_created=1
 wait_healthy() {
     buzz_attempt=0
@@ -119,7 +119,7 @@ def mcp(method, params, token, expected=200, **extra):
     except HTTPError as error:
         assert error.code == expected
 assert not files(origin, action="mcp", operation="status")["enabled"]
-mcp("tools/list", {}, "invalid", 401)
+mcp("tools/list", {}, "invalid", 404)
 key = files(origin, action="mcp", operation="rotate", read=True, submit=True)["token"]
 mcp("tools/list", {}, "invalid", 401)
 mcp("tools/list", {}, key, 403, Origin=origin)
@@ -133,11 +133,13 @@ args = {"name":"buzz_get_transcript","arguments":{"file":target.name}}
 result = mcp("tools/call", args, key)["result"]
 assert json.loads(result["content"][0]["text"])["text"] == "synthetic transcript"
 target.unlink()
+assert files(origin, action="mcp", operation="permissions", read=False, submit=True)["enabled"]
+assert mcp("tools/call", args, key)["error"]["code"] == -32602
 new_key = files(origin, action="mcp", operation="rotate", read=False, submit=False)["token"]
 mcp("tools/list", {}, key, 401)
 assert mcp("tools/call", args, new_key)["error"]["code"] == -32602
 assert not files(origin, action="mcp", operation="disable")["enabled"]
-mcp("tools/list", {}, new_key, 401)
+mcp("tools/list", {}, new_key, 404)
 print("PASS: MCP handshake, authentication, discovery, transcript and revocation")
 # Exercise actual native streaming, including the old spill boundary and UTF-8.
 import io, zipfile

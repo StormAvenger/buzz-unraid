@@ -27,7 +27,15 @@ const FileManager = {addEventListener(name,cb){callbacks[name]=cb},open(path){fo
 const bootstrap = {Modal:{getOrCreateInstance(el){return {
     show(){el.hidden=false},hide(){el.hidden=true;el.dispatchEvent(new Event('hidden.bs.modal'))}
 }}}};
-const fetch = async (url, opts) => url === './buzz-files' ? {ok:true, json:async () => ({
+let mcpOn = false;
+const fetch = async (url, opts) => url === './buzz-files' && JSON.parse(opts.body).action === 'mcp' ? {
+    ok:true, json:async () => {
+        const req = JSON.parse(opts.body);
+        if (req.operation === 'rotate') mcpOn = true;
+        if (req.operation === 'disable') mcpOn = false;
+        return {ready:true,enabled:mcpOn,read:true,submit:true,token:req.operation === 'rotate' ? 'fixture' : null};
+    }
+} : url === './buzz-files' ? {ok:true, json:async () => ({
     rows:['test2.wav','test10.wav','private.txt'].map((name,i) => ({
         name, key:name, size:1024, modified:1, stamp:'abc', ext:name.split('.')[1], media:i<2
     })), roots:['uploads','input','output'], free:1073741824
@@ -55,6 +63,16 @@ setTimeout(async () => {
     check(panel.open && byId('stats').textContent.includes('3 queued'), 'job dialog');
     byId('close').click();
     byId('more').click();
+    await new Promise(resolve => setTimeout(resolve, 10));
+    check(byId('heading').textContent === 'Settings' && byId('mcp-badge').textContent === 'Off', 'default settings');
+    byId('mcp').open = true;
+    byId('mcp-enabled').click();
+    await new Promise(resolve => setTimeout(resolve, 10));
+    check(mcpOn && byId('mcp-key').value === 'fixture' && !byId('mcp-connect').hidden, 'enable MCP');
+    byId('mcp-enabled').click();
+    await new Promise(resolve => setTimeout(resolve, 10));
+    check(!mcpOn && !byId('mcp-key').value && byId('mcp-connect').hidden, 'disable MCP');
+    byId('mcp').open = false;
     check(byId('storage').textContent.includes('Under 1 GiB'), 'storage');
     const downloads = [];
     HTMLAnchorElement.prototype.click = function(){downloads.push(this.download)};

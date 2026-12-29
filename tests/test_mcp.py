@@ -26,16 +26,18 @@ class Integration(unittest.TestCase):
         self.config = self.path / "settings"
         self.window = type("Window", (), {"container_jobs": Jobs()})()
 
-    def start(self, enabled=True):
-        with patch.dict(os.environ, {"BUZZ_MCP_ALLOWED": str(int(enabled)), "WEB_AUTHENTICATION": "0"}):
+    def start(self, enabled=None, login="0"):
+        with patch.dict(os.environ, {"WEB_AUTHENTICATION": login}):
+            if enabled is None:
+                os.environ.pop("BUZZ_MCP_ALLOWED", None)
+            else:
+                os.environ["BUZZ_MCP_ALLOWED"] = enabled
             self.bridge = Bridge({}, self.window, self.path, self.config)
-        if self.bridge.ready:
-            self.addCleanup(self.bridge.server.server_close)
-            self.addCleanup(self.bridge.server.shutdown)
+        self.addCleanup(self.bridge.stop)
 
     def post(self, token="", body=b"{}", **headers):
         handler = Endpoint.__new__(Endpoint)
-        handler.server = SimpleNamespace(bridge=self.bridge)
+        handler.server = self.bridge.server or SimpleNamespace(bridge=self.bridge)
         handler.wfile = io.BytesIO()
         fields = {"Authorization": "Bearer " + token, "Content-Type": "application/json",
                   "Content-Length": str(len(body)), **headers}
@@ -60,17 +62,34 @@ class Integration(unittest.TestCase):
             response = client.getresponse()
             self.assertEqual(response.status, 200)
             self.assertEqual(len(json.loads(response.read())["result"]["tools"]), 8)
+        self.bridge.configure(dict(operation="disable"))
+        self.assertFalse(self.bridge.sock.exists())
+        self.assertFalse(self.bridge.marker.exists())
 
-    def test_default_off(self):
-        self.start(False)
-        self.assertFalse(self.bridge.ready)
+    def test_default_available_but_idle(self):
+        self.start()
+        status = self.bridge.configure({"operation": "status"})
+        self.assertTrue(status["ready"])
+        self.assertFalse(status["enabled"])
+        self.assertIsNone(self.bridge.server)
+        self.assertFalse(self.bridge.sock.exists())
+        self.assertFalse(self.bridge.marker.exists())
         self.assertFalse(self.config.exists())
-        with self.assertRaises(Invalid):
-            self.bridge.configure({"operation": "rotate"})
+
+    def test_admin_off_overrides_login_and_saved_policy(self):
+        self.config.write_text(json.dumps(dict(digest="a"*64, read=True, submit=True)))
+        for flag in ("off", "0", "false", "invalid"):
+            self.start(flag, login="1")
+            self.assertFalse(self.bridge.ready)
+            self.assertIsNone(self.bridge.server)
+            self.assertIsNone(self.bridge.policy)
+            with self.assertRaises(Invalid):
+                self.bridge.configure({"operation": "rotate"})
+            self.assertTrue(self.config.exists())
 
     def test_boundary_and_revocation(self):
-        self.start(False)
-        self.bridge.ready = True
+        self.start()
+        self.bridge.server = SimpleNamespace(bridge=self.bridge)
         self.assertEqual(self.post(), 404)
         key = self.bridge.configure(dict(operation="rotate", read=True))["token"]
         self.assertNotIn(key, self.config.read_text())
@@ -81,6 +100,10 @@ class Integration(unittest.TestCase):
         self.assertEqual(self.post(key, b"x"*16385), 413)
         with patch.object(self.bridge, "rpc", return_value=None):
             self.assertEqual(self.post(key), 202)
+        settings = self.bridge.configure(dict(operation="permissions", submit=True))
+        self.assertNotIn("token", settings)
+        self.assertFalse(settings["read"])
+        self.assertTrue(self.bridge.authorized(self.bridge.policy, "Bearer " + key))
         other = self.bridge.configure(dict(operation="rotate"))["token"]
         self.assertEqual(self.post(key), 401)
         self.bridge.configure(dict(operation="disable"))
@@ -88,7 +111,7 @@ class Integration(unittest.TestCase):
         self.assertFalse(self.config.exists())
 
     def test_recent_jobs_private(self):
-        self.start(False)
+        self.start("off")
         jobs = self.window.container_jobs
         jobs.remote["job-id"] = "queued"
         jobs.queue("job-id")

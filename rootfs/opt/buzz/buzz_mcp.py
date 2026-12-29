@@ -40,14 +40,14 @@ class Endpoint(BaseHTTPRequestHandler):
         bridge = self.server.bridge
         policy = bridge.policy
         auth = self.headers.get_all("Authorization", [])
-        if self.path == "/verify" and policy and len(auth) == 1 and bridge.authorized(policy, auth[0]):
+        if self.server is bridge.server and self.path == "/verify" and policy and len(auth) == 1 and bridge.authorized(policy, auth[0]):
             return self.reply(204)
         self.reply(401)
 
     def do_POST(self):
         bridge = self.server.bridge
         policy = bridge.policy
-        if self.path != "/mcp" or not policy:
+        if self.server is not bridge.server or self.path != "/mcp" or not policy:
             return self.reply(404)
         if "Origin" in self.headers or "Transfer-Encoding" in self.headers:
             return self.reply(403)
@@ -90,30 +90,57 @@ class Bridge:
         self.config = config
         self.pending = queue.Queue(maxsize=1)
         self.policy = None
-        self.allowed = (os.getenv("WEB_AUTHENTICATION") == "1" or
-                        os.getenv("BUZZ_MCP_ALLOWED") == "1")
-        self.ready = False
+        self.allowed = os.getenv("BUZZ_MCP_ALLOWED", "on").lower() in ("1", "on", "yes", "true")
+        self.sock = Path(state) / "mcp.sock"
+        self.marker = Path(state) / "mcp.enabled"
+        self.server = None
+        self.ready = self.allowed
         if not self.allowed:
             return
         try:
-            sock = Path(state) / "mcp.sock"
-            sock.unlink(missing_ok=True)
-            server = Server(str(sock), Endpoint)
-            server.bridge = self
-            sock.chmod(0o666)  # nginx runs under a separate container UID
-            threading.Thread(target=server.serve_forever, daemon=True, name="buzz-mcp").start()
-            self.ready = True
-            self.server = server
             with config.open("rb") as stream:
                 saved = json.loads(stream.read(1025))
             if (isinstance(saved, dict) and isinstance(saved.get("digest"), str)
                     and len(saved["digest"]) == 64 and saved["digest"].isascii()
                     and all(type(saved.get(k)) is bool for k in ("read", "submit"))):
+                self.start()
                 self.policy = saved
         except FileNotFoundError:
             pass
         except (OSError, ValueError, RuntimeError, RecursionError):
             print("[Buzz] MCP unavailable or disabled. Check settings and permissions.")
+
+    def start(self):
+        # No listener or polling thread until the user actually enables MCP.
+        if self.server is not None:
+            return
+        self.sock.unlink(missing_ok=True)
+        server = Server(str(self.sock), Endpoint)
+        try:
+            server.bridge = self
+            server.timeout = 0.5
+            self.sock.chmod(0o666)  # nginx runs under a separate container UID
+            self.marker.touch()
+            self.server = server
+            threading.Thread(target=self.serve, args=(server,), daemon=True, name="buzz-mcp").start()
+        except (OSError, RuntimeError) as exc:
+            self.server = None
+            server.server_close()
+            self.marker.unlink(missing_ok=True)
+            self.sock.unlink(missing_ok=True)
+            raise OSError("MCP listener unavailable") from exc
+
+    def serve(self, server):
+        # Do not block the file manager on a slow or interrupted request at shutdown.
+        with server:
+            while self.server is server:
+                server.handle_request()
+
+    def stop(self):
+        self.policy = None
+        self.server = None
+        self.marker.unlink(missing_ok=True)
+        self.sock.unlink(missing_ok=True)
 
     @staticmethod
     def authorized(policy, header):
@@ -126,14 +153,21 @@ class Bridge:
         op = request.get("operation")
         result = {}
         if op != "status":
-            if not self.ready or op not in ("rotate", "disable"):
-                raise Invalid("MCP unavailable. Check desktop authentication and permissions.")
+            if not self.allowed or op not in ("rotate", "disable", "permissions"):
+                raise Invalid("MCP is disabled by the container administrator.")
             if op == "disable":
                 self.config.unlink(missing_ok=True)
-                self.policy = None
+                self.stop()
             else:
-                token = secrets.token_hex(32)
-                policy = dict(digest=sha256(token.encode()).hexdigest(),
+                if op == "permissions" and not self.policy:
+                    raise Invalid("Enable MCP first.")
+                if op == "rotate":
+                    token = secrets.token_hex(32)
+                    result["token"] = token
+                    digest = sha256(token.encode()).hexdigest()
+                else:
+                    digest = self.policy["digest"]
+                policy = dict(digest=digest,
                               read=request.get("read") is True,
                               submit=request.get("submit") is True)
                 with tempfile.NamedTemporaryFile(mode="w", dir=self.config.parent, delete=False) as f:
@@ -142,11 +176,16 @@ class Bridge:
                         json.dump(policy, f)
                         f.flush()
                         os.fsync(f.fileno())
-                        temp.replace(self.config)
+                        self.start()
+                        try:
+                            temp.replace(self.config)
+                        except OSError:
+                            if self.policy is None:
+                                self.stop()
+                            raise
                     finally:
                         temp.unlink(missing_ok=True)
                 self.policy = policy
-                result["token"] = token
         current = self.policy or {}
         return dict(result, ready=self.ready, enabled=bool(current),
                     read=current.get("read", True), submit=current.get("submit", True))

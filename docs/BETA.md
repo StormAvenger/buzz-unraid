@@ -8,11 +8,11 @@
 
 ## What's new
 
-Options → AI integrations adds an optional MCP endpoint with eight tools. Choose what the agent can access and copy the Hermes command. Rust validates requests, filters files and pages transcript reads. Jobs run through the existing Buzz queue.
+Settings replaces Options and groups related controls. Settings → AI integrations adds an optional MCP endpoint with eight tools. Choose what the agent can access and copy the Hermes command. Rust validates requests, filters files and pages transcript reads. Jobs run through the existing Buzz queue.
 
 ## Upgrade notes
 
-MCP starts off. No new port, volume or Hermes extension is required. Read [the setup guide](https://github.com/StormAvenger/buzz-unraid/blob/v0.6.0-rc.1/docs/MCP.md) before enabling access. Use a trusted network and dedicated test shares. Disable the integration before rolling back to the previous image.
+MCP starts off. The advanced Unraid switch allows access to the setting by default. Set it to off to block MCP for everyone. No new port, volume or Hermes extension is required. Read [the setup guide](https://github.com/StormAvenger/buzz-unraid/blob/v0.6.0-rc.1/docs/MCP.md) before enabling access. Use a trusted network and dedicated test shares. Disable the integration before rolling back to the previous image.
 
 ## Known limitations
 
