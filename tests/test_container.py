@@ -42,7 +42,7 @@ class CompatibilityTests(unittest.TestCase):
             self.assertEqual(before, {p: p.read_bytes() for p in root.rglob("*.py")})
 
     def test_compute_selection_for_cpu_pascal_and_modern_gpu(self):
-        source = compat.PATCHES[0][2]
+        source = next(new for _, old, new in compat.PATCHES if old.startswith("compute_type ="))
         for device, supported, expected in [
             ("cpu", set(), "int8"),
             ("auto", {"float32", "int8_float32"}, "int8_float32"),
@@ -85,7 +85,6 @@ class UnraidTemplateTests(unittest.TestCase):
             item = ET.parse(ROOT / path).find("./Config[@Target='BUZZ_MCP_ALLOWED']")
             self.assertEqual(item.attrib["Default"], "on|off")
             self.assertEqual(item.text, "on")
-
     def test_safe_storage_and_web_shortcut(self):
         root = ET.parse(ROOT / "scripts/early-access.xml.in").getroot()
         self.assertEqual(root.findtext("WebUI"), "http://[IP]:[PORT:5800]/")
@@ -122,3 +121,21 @@ class DependencyLockTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+class RecordingFailureTests(unittest.TestCase):
+    def test_model_failure_is_reported_without_escaping_worker(self):
+        import runpy
+        from types import SimpleNamespace
+        from unittest.mock import Mock
+        patches = runpy.run_path(str(ROOT / "scripts/patch-buzz.py"))["PATCHES"]
+        block = next(new for _, old, new in patches if old.strip() == "model = self._load_model()")
+        scope = {"_": str}
+        exec("def start(self):\n" + block + "\n        return model", scope)
+        worker = SimpleNamespace(is_running=True, error=Mock(), _load_model=Mock())
+        worker._load_model.side_effect = RuntimeError("private input")
+        self.assertIsNone(scope["start"](worker))
+        self.assertFalse(worker.is_running)
+        worker.error.emit.assert_called_once()
+        self.assertNotIn("private input", worker.error.emit.call_args.args[0])
+        worker._load_model.side_effect = None
+        self.assertIs(scope["start"](worker), worker._load_model.return_value)

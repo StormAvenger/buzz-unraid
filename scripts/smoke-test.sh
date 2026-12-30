@@ -16,7 +16,7 @@ trap cleanup EXIT INT TERM
 docker create --name "$buzz_name" --platform linux/amd64 \
     -p 127.0.0.1::5800 --shm-size=1g \
     -v /config -v /uploads -v /output \
-    -e BUZZ_FORCE_CPU=true "$buzz_image" >/dev/null
+    -e BUZZ_FORCE_CPU=true -e BUZZ_ALLOWED_HOSTS=localhost "$buzz_image" >/dev/null
 buzz_created=1
 wait_healthy() {
     buzz_attempt=0
@@ -98,6 +98,23 @@ def files(origin, binary=False, **query):
         return reply.read() if binary else json.load(reply)
 origin = "http://127.0.0.1:5800"
 try:
+    urlopen(Request(origin + "/", headers={"Host":"other.test"}), timeout=5)
+except HTTPError as error:
+    assert error.code == 403
+else:
+    raise AssertionError("unknown host accepted")
+assert not Path("/var/tmp/nginx/fmgr.conf").exists()
+for source in ("https://other.test", "null", "", origin + ".invalid"):
+    headers = {"Upgrade": "websocket", "Connection": "Upgrade"}
+    if source:
+        headers["Origin"] = source
+    try:
+        urlopen(Request(origin + "/", headers=headers), timeout=5)
+    except HTTPError as error:
+        assert error.code == 403
+    else:
+        raise AssertionError("foreign upgrade accepted")
+try:
     urlopen(origin + "/buzz-files", timeout=5)
 except HTTPError as error:
     assert error.code == 405
@@ -146,8 +163,36 @@ import io, zipfile
 fixtures = {"sample-ø.txt": b"text", "empty.txt": b"", "large.wav": b"abc123" * 800000}
 for name, data in fixtures.items():
     (Path("/uploads") / name).write_bytes(data)
+def upload_sample(data):
+    return urlopen(Request(origin + "/buzz-upload", data=data, headers={
+        "Origin":origin, "X-Buzz-Files":"1", "Content-Type":"application/octet-stream",
+        "X-Buzz-Name":"sample-new.wav".encode().hex()}), timeout=5)
+with upload_sample(b"first") as response:
+    assert response.status == 201
+try:
+    upload_sample(b"second")
+except HTTPError as error:
+    assert error.code == 409
+else:
+    raise AssertionError("upload overwrote existing file")
+assert Path("/uploads/sample-new.wav").read_bytes() == b"first"
+Path("/uploads/sample-new.wav").unlink()
 items = [r for r in files(origin, op="list", path=["uploads"])["rows"] if r["name"] in fixtures]
 assert len(items) == 3
+# Hold a response open with no consumer. Listings must use a different worker.
+slow = Path("/uploads/slow-test.wav")
+with slow.open("wb") as handle:
+    handle.truncate(300 << 20)
+slow_item = next(row for row in files(origin, op="list", path=["uploads"])["rows"]
+                 if row["name"] == slow.name)
+request = Request(origin + "/buzz-files", data=json.dumps({
+    "op":"download", "path":["uploads"], "items":[slow_item]}).encode(),
+    headers={"Origin":origin,"Content-Type":"application/json","X-Buzz-Files":"1"})
+with urlopen(request, timeout=5) as stalled:
+    assert int(stalled.headers["Content-Length"]) == slow.stat().st_size
+    assert stalled.read(1) == bytes(1)
+    assert files(origin, op="list", path=["uploads"])["rows"]
+slow.unlink()
 bundle = files(origin, binary=True, op="zip", path=["uploads"], items=items)
 with zipfile.ZipFile(io.BytesIO(bundle)) as archive:
     assert archive.testzip() is None
@@ -175,6 +220,7 @@ assert "type pulse" in Path("/etc/asound.conf").read_text()
 with urlopen("https://127.0.0.1:5801/", context=ssl._create_unverified_context()) as response:
     assert b"buzz-startup" in response.read()
 '
+docker exec -e SECURE_CONNECTION=1 -e WEB_LISTENING_PORT=5801 "$buzz_name" /opt/buzz/buzz-runtime health
 docker exec --user 99:100 "$buzz_name" python /opt/buzz/check-install.py
 docker exec --user 99:100 "$buzz_name" python -c \
     'from pathlib import Path; [ (Path(p)/"smoke.txt").write_text("persistent") for p in ("/config", "/uploads", "/output") ]'

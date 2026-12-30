@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT
 import http.client
-import io
-from types import SimpleNamespace
+import subprocess
+import time
 from native_runtime import binary
 import json
 import os
@@ -15,7 +15,7 @@ from unittest.mock import patch
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "rootfs/opt/buzz"))
 from buzz_jobs import Jobs
-from buzz_mcp import Bridge, Endpoint, Invalid
+from buzz_mcp import Bridge, Invalid
 
 
 class Integration(unittest.TestCase):
@@ -35,26 +35,37 @@ class Integration(unittest.TestCase):
             self.bridge = Bridge({}, self.window, self.path, self.config)
         self.addCleanup(self.bridge.stop)
 
+    def worker(self):
+        child = subprocess.Popen([binary(), "serve", str(self.path), "{}"], stdin=subprocess.PIPE)
+        def cleanup():
+            child.stdin.close()
+            child.wait(timeout=4)
+        self.addCleanup(cleanup)
+        for _ in range(200):
+            if (self.path / "files.sock").exists():
+                return
+            time.sleep(.01)
+        self.fail("Rust listener unavailable")
+
     def post(self, token="", body=b"{}", **headers):
-        handler = Endpoint.__new__(Endpoint)
-        handler.server = self.bridge.server or SimpleNamespace(bridge=self.bridge)
-        handler.wfile = io.BytesIO()
-        fields = {"Authorization": "Bearer " + token, "Content-Type": "application/json",
-                  "Content-Length": str(len(body)), **headers}
-        raw = "".join(f"{k}: {v}\r\n" for k, v in fields.items())
-        handler.rfile = io.BytesIO(b"POST /mcp HTTP/1.0\r\n" + raw.encode() + b"\r\n" + body)
-        handler.handle()
-        return int(handler.wfile.getvalue().split()[1])
+        with socket.socket(socket.AF_UNIX) as sock:
+            sock.settimeout(3)
+            sock.connect(str(self.path / "files.sock"))
+            client = http.client.HTTPConnection("localhost")
+            client.sock = sock
+            client.request("POST", "/mcp", body, {"Authorization": "Bearer " + token,
+                           "Content-Type": "application/json", **headers})
+            return client.getresponse().status
 
     def test_linux_transport_and_discovery(self):
-        helper = binary()
+        self.worker()
         self.start()
         token = self.bridge.configure(dict(operation="rotate", read=True, submit=True))["token"]
         body = json.dumps({"jsonrpc":"2.0","id":1,"method":"tools/list"}).encode()
         headers = {}
-        with patch("buzz_mcp.RUNTIME", helper), socket.socket(socket.AF_UNIX) as sock:
+        with socket.socket(socket.AF_UNIX) as sock:
             sock.settimeout(3)
-            sock.connect(str(self.path / "mcp.sock"))
+            sock.connect(str(self.path / "files.sock"))
             client = http.client.HTTPConnection("localhost")
             client.sock = sock
             client.request("POST", "/mcp", body, {
@@ -89,7 +100,7 @@ class Integration(unittest.TestCase):
 
     def test_boundary_and_revocation(self):
         self.start()
-        self.bridge.server = SimpleNamespace(bridge=self.bridge)
+        self.worker()
         self.assertEqual(self.post(), 404)
         key = self.bridge.configure(dict(operation="rotate", read=True))["token"]
         self.assertNotIn(key, self.config.read_text())
@@ -98,8 +109,7 @@ class Integration(unittest.TestCase):
         self.assertEqual(self.post(), 401)
         self.assertEqual(self.post(key, Origin="https://example.org"), 403)
         self.assertEqual(self.post(key, b"x"*16385), 413)
-        with patch.object(self.bridge, "rpc", return_value=None):
-            self.assertEqual(self.post(key), 202)
+        self.assertEqual(self.post(key, b'{"jsonrpc":"2.0","method":"notifications/initialized"}'), 202)
         settings = self.bridge.configure(dict(operation="permissions", submit=True))
         self.assertNotIn("token", settings)
         self.assertFalse(settings["read"])

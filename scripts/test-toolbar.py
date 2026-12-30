@@ -12,23 +12,17 @@ PAGE = """<!doctype html><meta charset="utf-8"><title>Fixture</title>
 <style>body {margin:0}.visually-hidden {position:absolute;width:1px;height:1px;overflow:hidden}</style>
 <section id="buzz-startup"><h1 id="buzz-startup-title"></h1>
 <p id="buzz-startup-message"></p><button id="buzz-retry"></button></section>
-<div id="fmgr_modal" hidden><div class="fmgr-dialog"><div class="fmgr-file-list"></div>
-<span class="fmgr-current-path"></span><button class="fmgr-upload-btn"></button></div></div>
-<div id="fmgr_modal_label"></div><button id="noVNC_file_manager_button"></button>
 <div id="noVNC_microphone_section"><button id="noVNC_microphone_button"></button></div>
 """
 MOCK = """
-const callbacks = {};
 const sent = [];
 const KeyTable = {XK_u:117, XK_Control_L:65507, XK_Alt_L:65513};
 const UI = {connected:true,rfb:{sendKey(...keys){sent.push(keys)},focus(){}}};
-const folders = [];
-const FileManager = {addEventListener(name,cb){callbacks[name]=cb},open(path){folders.push(path)}};
-const bootstrap = {Modal:{getOrCreateInstance(el){return {
-    show(){el.hidden=false},hide(){el.hidden=true;el.dispatchEvent(new Event('hidden.bs.modal'))}
-}}}};
 let mcpOn = false;
-const fetch = async (url, opts) => url === './buzz-files' && JSON.parse(opts.body).action === 'mcp' ? {
+let received;
+const fetch = async (url, opts) => url === './buzz-upload' ? {
+    ok:true, json:async () => {received = opts.body.name; return {done:1}}
+} : url === './buzz-files' && JSON.parse(opts.body).action === 'mcp' ? {
     ok:true, json:async () => {
         const req = JSON.parse(opts.body);
         if (req.operation === 'rotate') mcpOn = true;
@@ -90,14 +84,9 @@ setTimeout(async () => {
     check(!byId('audio-menu').open, 'microphone close');
     const dt = new DataTransfer();
     dt.items.add(new File(['sample'], 'sample.wav'));
-    let received;
-    FileManager.upload = files => {received = files[0].name; return true};
     window.dispatchEvent(new DragEvent('drop',{dataTransfer:dt}));
-    check(folders.at(-1) === '/uploads', 'drop folder');
-    callbacks.directory('/uploads');
+    await new Promise(resolve => setTimeout(resolve, 15));
     check(received === 'sample.wav', 'drop transfer');
-    bootstrap.Modal.getOrCreateInstance(modal).hide();
-    byId('files').click();
     await new Promise(resolve => setTimeout(resolve, 15));
     const lib = byId('library');
     const control = id => lib.querySelector('[data-id="' + id + '"]');
@@ -120,23 +109,7 @@ setTimeout(async () => {
     control('all').click();
     check(control('trash').hidden && !control('restore').hidden, 'restore');
     control('close').click();
-    openManager('download');
-    check(folders.at(-1) === '/output' && !filter.hidden, 'output');
-    const entry = document.createElement('div');
-    entry.setAttribute('data-fmgr-file-name', 'sample.srt');
-    modal.querySelector('.fmgr-file-list').append(entry);
-    format.value = 'txt';
-    format.dispatchEvent(new Event('change'));
-    check(entry.classList.contains('buzz-filtered'), 'format filter');
-    format.value = 'srt';
-    format.dispatchEvent(new Event('change'));
-    check(!entry.classList.contains('buzz-filtered'), 'matching format');
-    bootstrap.Modal.getOrCreateInstance(modal).hide();
-    openManager('upload');
-    check(review.hidden, 'early review');
-    callbacks.uploaded('/uploads');
-    check(!review.hidden, 'review');
-    review.click();
+    reviewUploads();
     check(sent.length === 6 && sent[2][0] === 117 && sent[5][2] === false, 'key release');
     document.body.dataset.test = 'passed';
 }, 100);
