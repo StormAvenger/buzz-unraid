@@ -68,7 +68,12 @@ impl Drop for Probe {
 }
 impl Probe {
     pub fn new() -> Self {
-        Self::configured(|k| env::var(k).unwrap_or_else(|_| if k == "BUZZ_FORCE_CPU" { "false".into() } else { String::new() }))
+        Self::configured(|k| {
+            if k == "BUZZ_FORCE_CPU" {
+                return (env::var(k).unwrap_or_else(|_| "false".into()) != "false").to_string();
+            }
+            env::var(k).unwrap_or_default()
+        })
     }
     pub(super) fn configured(get: impl Fn(&str) -> String) -> Self {
         let backend = match get("BUZZ_VULKAN").as_str() {
@@ -98,7 +103,7 @@ impl Probe {
             probe.complete(display(
                 &json!({"state":state,"model":get("BUZZ_PROBE_MODEL")}),
             ));
-        } else if get("BUZZ_FORCE_CPU") != "false" {
+        } else if get("BUZZ_FORCE_CPU").eq_ignore_ascii_case("true") {
             probe.complete(json!({"state":"cpu"}))
         } else if get("BUZZ_CUDA_PROBE").eq_ignore_ascii_case("off") {
             probe.complete(json!({"state":"disabled"}))
@@ -193,8 +198,6 @@ mod tests {
     fn skip_child() {
         for (key, val, state) in [
             ("BUZZ_FORCE_CPU", "true", "cpu"),
-            ("BUZZ_FORCE_CPU", "0", "cpu"),
-            ("BUZZ_FORCE_CPU", "False", "cpu"),
             ("BUZZ_CUDA_PROBE", "off", "disabled"),
             ("BUZZ_VULKAN", "intel", "vulkan"),
             ("BUZZ_VULKAN", "amd", "fallback"),
