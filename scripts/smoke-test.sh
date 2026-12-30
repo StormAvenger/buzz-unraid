@@ -146,6 +146,20 @@ import io, zipfile
 fixtures = {"sample-ø.txt": b"text", "empty.txt": b"", "large.wav": b"abc123" * 800000}
 for name, data in fixtures.items():
     (Path("/uploads") / name).write_bytes(data)
+def upload_sample(data):
+    return urlopen(Request(origin + "/buzz-upload", data=data, headers={
+        "Origin":origin, "X-Buzz-Files":"1", "Content-Type":"application/octet-stream",
+        "X-Buzz-Name":"sample-new.wav".encode().hex()}), timeout=5)
+with upload_sample(b"first") as response:
+    assert response.status == 201
+try:
+    upload_sample(b"second")
+except HTTPError as error:
+    assert error.code == 409
+else:
+    raise AssertionError("upload overwrote existing file")
+assert Path("/uploads/sample-new.wav").read_bytes() == b"first"
+Path("/uploads/sample-new.wav").unlink()
 items = [r for r in files(origin, op="list", path=["uploads"])["rows"] if r["name"] in fixtures]
 assert len(items) == 3
 bundle = files(origin, binary=True, op="zip", path=["uploads"], items=items)

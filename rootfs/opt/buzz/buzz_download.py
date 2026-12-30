@@ -6,7 +6,7 @@ import select
 import struct
 import subprocess
 
-HELPER = "/opt/buzz/buzz-native"
+HELPER = "/opt/buzz/buzz-runtime"
 
 
 class Download:

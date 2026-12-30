@@ -102,6 +102,8 @@ fn read_batch(folder: &Folder, op: &str, items: &[Value], files: &mut Vec<File>)
                 Some("txt" | "srt" | "vtt" | "md" | "csv" | "json") => 1 << 20,
                 _ => 32 << 20,
             }
+        } else if op == "download" {
+            u64::MAX
         } else {
             LIMIT
         };
@@ -110,7 +112,7 @@ fn read_batch(folder: &Folder, op: &str, items: &[Value], files: &mut Vec<File>)
             return Err(Message(if op == "zip" {
                 "Select up to 256 MiB per ZIP."
             } else {
-                "Too large for this view. Use Options > Transfer files for large downloads."
+                "Too large for preview. Choose Download."
             }));
         }
         total += size;
@@ -130,7 +132,7 @@ fn read_batch(folder: &Folder, op: &str, items: &[Value], files: &mut Vec<File>)
     }
     Ok(json!({"items":rows}))
 }
-fn execute(
+pub(super) fn execute(
     roots: &Value,
     r: &Value,
     files: &mut Vec<File>,

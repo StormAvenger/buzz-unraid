@@ -367,6 +367,8 @@ fn change(parent: &Path, target: &Path, r: &Value) -> Result<Value> {
     }
     Ok(json!({}))
 }
+#[path = "service.rs"]
+pub(crate) mod service;
 #[path = "mcp.rs"]
 pub(crate) mod mcp;
 #[path = "workspace.rs"]

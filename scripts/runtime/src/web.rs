@@ -58,6 +58,9 @@ fn settings() -> io::Result<Policy> {
 pub fn init() -> io::Result<()> {
     let p = settings()?;
     let mut cmd = Command::new("/init");
+    // Preserve the operator's switch for Buzz, never run the legacy service.
+    cmd.env("BUZZ_FILES_ENABLED", setting("WEB_FILE_MANAGER", "1")?);
+    cmd.env("WEB_FILE_MANAGER", "0");
     for (name, value) in [
         ("WEB_MICROPHONE", p.mic),
         ("BUZZ_MICROPHONE_MANAGED", p.mic),

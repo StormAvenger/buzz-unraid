@@ -21,14 +21,10 @@ from buzz_file_service import Handler, Reviews, permitted, same_origin
 class FileTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.build = tempfile.TemporaryDirectory()
-        cls.addClassCleanup(cls.build.cleanup)
-        cls.helper = str(Path(cls.build.name) / "buzz-native")
+        cls.helper = binary()
         runtime = patch("buzz_files.RUNTIME", binary())
         runtime.start()
         cls.addClassCleanup(runtime.stop)
-        subprocess.run(["rustc", "--edition", "2021", str(Path(__file__).resolve().parents[1]
-                        / "scripts/native.rs"), "-o", cls.helper], check=True)
 
     def receive(self, stream):
         out = io.BytesIO()

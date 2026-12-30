@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
-// One-shot helpers. No background service, network listener or third-party crates.
+// Streaming ZIP support for the workspace and CLI.
 #![forbid(unsafe_code)]
-use std::{env, fs::File, io::{self, Read, Write}};
+use std::{fs::File, io::{self, Read, Write}};
 
 fn invalid() -> io::Error { io::ErrorKind::InvalidData.into() }
 
@@ -55,7 +55,7 @@ fn crc_stream_boundaries() {
 fn u16le(w: &mut impl Write, n:u16) -> io::Result<()> { w.write_all(&n.to_le_bytes()) }
 fn u32le(w: &mut impl Write, n:u32) -> io::Result<()> { w.write_all(&n.to_le_bytes()) }
 
-fn archive(input: impl Read, mut out: impl Write) -> io::Result<()> {
+pub fn archive(input: impl Read, mut out: impl Write) -> io::Result<()> {
     // Drain the bounded manifest before writing to prevent a full-pipe deadlock.
     let mut manifest = Vec::new();
     input.take(52801).read_to_end(&mut manifest)?;
@@ -131,9 +131,3 @@ fn archive(input: impl Read, mut out: impl Write) -> io::Result<()> {
     out.flush()
 }
 
-fn main() -> io::Result<()> {
-    match env::args().nth(1).as_deref() {
-        Some("zip") => archive(io::stdin().lock(), io::BufWriter::new(io::stdout().lock())),
-        _ => Err(invalid()),
-    }
-}
