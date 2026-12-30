@@ -224,6 +224,6 @@ mod tests {
         upload(&roots,"first.wav",3,data).unwrap();
         assert!(upload(&roots,"first.wav",2,data).is_err());
         assert_eq!(fs::read(temp.0.join("first.wav")).unwrap(), data);
-        assert_eq!(fs::read_dir(temp.0).unwrap().count(),1);
+        assert_eq!(fs::read_dir(&temp.0).unwrap().count(),1);
     }
 }
