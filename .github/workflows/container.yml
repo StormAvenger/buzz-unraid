@@ -32,6 +32,11 @@ jobs:
           node --test tests/test_status.mjs
           python3 scripts/test-toolbar.py
           for script in rootfs/opt/noVNC/app/buzz-*.js; do node --check "$script"; done
+      - name: Audit locked Rust dependencies
+        working-directory: scripts/runtime
+        run: |
+          cargo install --locked cargo-audit --version '=0.23.0'
+          cargo audit
       - name: Validate Compose files
         run: |
           docker compose config --quiet
