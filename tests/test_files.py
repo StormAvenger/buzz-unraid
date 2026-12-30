@@ -87,6 +87,16 @@ class FileTests(unittest.TestCase):
     def rows(self, **kw):
         return sorted(self.call("list", **kw)["rows"], key=lambda r: r["name"])
 
+    def test_existing_posix_names(self):
+        for name in ["Lecture 12:30.wav", "notes\\part.txt", "trailing.", "space "]:
+            (self.here / name).write_bytes(b"contents")
+            item = next(r for r in self.rows() if r["name"] == name)
+            self.assertEqual(self.receive(self.call("download", [item])), b"contents")
+            with self.assertRaises(Invalid):
+                self.call("zip", [item])
+            self.assertEqual(self.call("rename", [item], name="portable.txt")["done"], 1)
+            (self.here / "portable.txt").unlink()
+
     def test_scopes_and_components(self):
         for key in ["", "..", ".dir", "dir/file", "a\\b", "c:", "\0", "a\n", "x" * 256, None]:
             with self.assertRaises(Invalid):

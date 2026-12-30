@@ -37,4 +37,5 @@
   <Config Name="Group ID" Target="GROUP_ID" Default="100" Mode="" Description="Unraid users group." Type="Variable" Display="advanced" Required="true" Mask="false">100</Config>
   <Config Name="File permission mask" Target="UMASK" Default="0002" Mode="" Description="New files are writable by the users group." Type="Variable" Display="advanced" Required="true" Mask="false">0002</Config>
   <Config Name="Reduce GPU memory" Target="BUZZ_REDUCE_GPU_MEMORY" Default="true" Mode="" Description="Enable INT8 inference; the container adapts it to Pascal GPUs." Type="Variable" Display="advanced" Required="false" Mask="false">true</Config>
+  <Config Name="Allowed hosts" Target="BUZZ_ALLOWED_HOSTS" Default="" Mode="" Description="Optional DNS rebinding protection. Comma-separated DNS names or IPv4 addresses without ports or spaces. Include your reverse proxy hostname." Type="Variable" Display="advanced" Required="false" Mask="false" />
 </Container>

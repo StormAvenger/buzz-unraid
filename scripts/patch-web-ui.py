@@ -1,11 +1,28 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MIT
-"""Add Buzz's toolbar, a small file-manager API and microphone proxy mode to the pinned GUI base."""
+"""Add Buzz's toolbar, the private transfer routes and microphone proxy mode to the pinned GUI base."""
 from pathlib import Path
 import argparse
 
 
 PATCHES = (
+    ("../base/etc/nginx/default_site.conf", "server {", """# Guard all browser upgrades before dispatch to base services.
+map $http_upgrade $buzz_upgrade {
+    "" 0;
+    default 1;
+}
+map $http_origin $buzz_origin {
+    default "";
+    ~^https?://([^/]+)$ $1;
+}
+map $host $buzz_allowed {
+    include /etc/buzz-hosts.conf;
+}
+server {
+    if ($buzz_allowed = 0) { return 403; }
+    set $buzz_reject $buzz_upgrade;
+    if ($buzz_origin = $http_host) { set $buzz_reject 0; }
+    if ($buzz_reject) { return 403; }"""),
     ("../../etc/cont-init.d/10-web-microphone.sh", 'if is-bool-val-false "${SECURE_CONNECTION:-0}"; then', """# Buzz: the microphone is reached through an HTTPS proxy (for example Tailscale
 # Serve) or Buzz's own secure web port, so Buzz-managed setups skip this check.
 if is-bool-val-false "${SECURE_CONNECTION:-0}" && [ "${BUZZ_MICROPHONE_MANAGED:-0}" != 1 ]; then"""),

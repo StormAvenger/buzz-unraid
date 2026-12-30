@@ -12,21 +12,12 @@ PAGE = """<!doctype html><meta charset="utf-8"><title>Fixture</title>
 <style>body {margin:0}.visually-hidden {position:absolute;width:1px;height:1px;overflow:hidden}</style>
 <section id="buzz-startup"><h1 id="buzz-startup-title"></h1>
 <p id="buzz-startup-message"></p><button id="buzz-retry"></button></section>
-<div id="fmgr_modal" hidden><div class="fmgr-dialog"><div class="fmgr-file-list"></div>
-<span class="fmgr-current-path"></span><button class="fmgr-upload-btn"></button></div></div>
-<div id="fmgr_modal_label"></div><button id="noVNC_file_manager_button"></button>
 <div id="noVNC_microphone_section"><button id="noVNC_microphone_button"></button></div>
 """
 MOCK = """
-const callbacks = {};
 const sent = [];
 const KeyTable = {XK_u:117, XK_Control_L:65507, XK_Alt_L:65513};
 const UI = {connected:true,rfb:{sendKey(...keys){sent.push(keys)},focus(){}}};
-const folders = [];
-const FileManager = {addEventListener(name,cb){callbacks[name]=cb},open(path){folders.push(path)}};
-const bootstrap = {Modal:{getOrCreateInstance(el){return {
-    show(){el.hidden=false},hide(){el.hidden=true;el.dispatchEvent(new Event('hidden.bs.modal'))}
-}}}};
 let mcpOn = false;
 let received;
 const fetch = async (url, opts) => url === './buzz-upload' ? {

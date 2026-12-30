@@ -108,7 +108,7 @@ fn call(ctx: &Value, name: &str, args: &Value) -> Result<Value> {
         if offset > 1_000_000 { return Err(BAD); }
         return listing(&dir, media, offset);
     }
-    let key = component(args["file"].as_str().ok_or(BAD)?)?;
+    let key = existing(args["file"].as_str().ok_or(BAD)?)?;
     let path = dir.path().join(key);
     let item = describe(&path, key)?;
     if !valid(&item, media) { return Err(BAD); }
