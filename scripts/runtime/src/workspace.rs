@@ -24,7 +24,7 @@ impl Folder {
         let mut absolute = PathBuf::from(roots[root].as_str().ok_or(Message(FOLDER))?);
         let mut handle = Dir::open(&absolute)?;
         for p in &parts[1..] {
-            let part = component(p.as_str().ok_or(Message(FOLDER))?)?;
+            let part = existing(p.as_str().ok_or(Message(FOLDER))?)?;
             handle = Dir::open(&handle.path().join(part))?;
             absolute.push(part);
         }
@@ -79,6 +79,9 @@ fn read_batch(folder: &Folder, op: &str, items: &[Value], files: &mut Vec<File>)
     let mut total = 0;
     for entry in items {
         let name = key(entry)?;
+        if op == "zip" && component(name).is_err() {
+            return Err(Message("Rename non-portable filenames before creating a ZIP."));
+        }
         let path = folder.handle.path().join(name);
         let item = describe(&path, name)?;
         if item["stamp"] != entry["stamp"] {
@@ -102,6 +105,8 @@ fn read_batch(folder: &Folder, op: &str, items: &[Value], files: &mut Vec<File>)
                 Some("txt" | "srt" | "vtt" | "md" | "csv" | "json") => 1 << 20,
                 _ => 32 << 20,
             }
+        } else if op == "download" {
+            u64::MAX
         } else {
             LIMIT
         };
@@ -110,7 +115,7 @@ fn read_batch(folder: &Folder, op: &str, items: &[Value], files: &mut Vec<File>)
             return Err(Message(if op == "zip" {
                 "Select up to 256 MiB per ZIP."
             } else {
-                "Too large for this view. Use Options > Transfer files for large downloads."
+                "Too large for preview. Choose Download."
             }));
         }
         total += size;
@@ -130,7 +135,7 @@ fn read_batch(folder: &Folder, op: &str, items: &[Value], files: &mut Vec<File>)
     }
     Ok(json!({"items":rows}))
 }
-fn execute(
+pub(super) fn execute(
     roots: &Value,
     r: &Value,
     files: &mut Vec<File>,

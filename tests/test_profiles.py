@@ -11,6 +11,16 @@ configure = runpy.run_path(str(ROOT / "scripts/local-template.py"))["configure"]
 
 
 class Profiles(unittest.TestCase):
+    def test_stable_web_and_acceleration(self):
+        fields = {e.get("Target"): e for e in ET.parse(ROOT / "templates/buzz.xml").findall("Config")}
+        for key, value in {"5800": "8088", "5801": "8448", "BUZZ_MICROPHONE": "on",
+                           "BUZZ_WEB_MODE": "auto", "BUZZ_FORCE_CPU": "false",
+                           "BUZZ_VULKAN": "off"}.items():
+            self.assertEqual(fields[key].text, value)
+        self.assertEqual(fields["BUZZ_VULKAN"].get("Default"), "off|intel|amd")
+        self.assertIn("SUP_GROUP_IDS", fields)
+        self.assertIn("BUZZ_ALLOWED_HOSTS", fields)
+
     def test_early_access_keeps_all_stable_storage_and_ports_separate(self):
         stable = ET.parse(ROOT / "templates/buzz.xml").getroot()
         beta = ET.parse(ROOT / "scripts/early-access.xml.in").getroot()

@@ -79,7 +79,7 @@ export function setupFiles(toolbar, transfer) {
         '<button data-id="copy">Copy</button><button data-id="trash" class="bf-danger">Move to trash</button>',
         '<button data-id="restore">Restore</button><button data-id="purge" class="bf-danger">Delete forever</button></div>',
         '<div class="bf-foot"><span data-id="message" role="status"></span>',
-        '<button data-id="transfer">Transfer files</button></div>',
+        '<button data-id="transfer">Upload files</button></div>',
         '<dialog data-id="viewer" aria-label="File preview"><div class="bf-head"><strong data-id="title"></strong>',
         '<button data-id="dismiss">Close preview</button></div><div data-id="content"></div></dialog>'
     ].join('');
@@ -112,10 +112,11 @@ export function setupFiles(toolbar, transfer) {
         });
         if (!response.ok) {
             const value = await response.json().catch(() => ({}));
-            throw Error(value.error || 'Files unavailable. Check your session or use Transfer files.');
+            throw Error(value.error || 'Files unavailable. Check your session.');
         }
         if (binary) {
             if (response.headers.get('Content-Type') !== 'application/octet-stream') throw Error('Download unavailable.');
+            if (binary === 'stream') return response.body;
             return response.blob();
         }
         return response.json();
@@ -341,6 +342,13 @@ export function setupFiles(toolbar, transfer) {
             return;
         }
         run(async () => {
+            if (action === 'download' && window.showSaveFilePicker && items[0].size > 256 * 1024 * 1024) {
+                const handle = await window.showSaveFilePicker({suggestedName: items[0].name});
+                const body = await api({op: action, items: refs(items)}, 'stream');
+                await body.pipeTo(await handle.createWritable());
+                message('Saved.');
+                return;
+            }
             const blob = await api({op: action, items: refs(items)}, true);
             if (action === 'preview') await showPreview(items[0], blob);
             else {

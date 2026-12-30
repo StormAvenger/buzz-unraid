@@ -106,7 +106,7 @@ export function setupStatus(toolbar, UI) {
         retry.hidden = !delayed && !everReady;
         title.textContent = everReady ? 'Reconnecting to Buzz…' : 'Starting Buzz…';
         if (!fresh) {
-            message.textContent = 'Waiting for container status. Keep this page open; if it stays here, retry or open Options for diagnostics.';
+            message.textContent = 'Waiting for container status. Keep this page open; if it stays here, retry or open Settings for diagnostics.';
         } else if (latest.desktop === 'stopped') {
             message.textContent = 'Buzz has stopped. Its supervisor should reopen it automatically. If this repeats, download diagnostics.';
         } else if (latest.desktop === 'delayed') {

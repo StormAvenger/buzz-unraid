@@ -42,7 +42,7 @@ First run seeds Whisper.cpp Small for Mesa, otherwise Faster Whisper Small. Exis
 
 BUZZ_MICROPHONE=off disables forwarding in every mode. The legacy https setting preserves HTTPS on 5800 and legacy proxy in auto mode uses HTTP on 5800 only. SECURE_CONNECTION=1 or WEB_AUTHENTICATION=1 always selects HTTPS on the main port. Use https with the mapped main port in that case. The default Unraid HTTP WebUI link cannot detect manual changes. The default dual ports are 8089/8449 for the separate Unraid EA profile and 5800/5801 in Compose. Avoid exposing either listener to the internet. In proxy mode ensure direct HTTP access is restricted by the host.
 
-The base's optional login shares one desktop. Provision the account file according to the [pinned base documentation](https://github.com/jlesage/docker-baseimage-gui/tree/v4.15.1#web-authentication) before enabling it. Do not place secrets in a public template. Confirm anonymous access is denied for desktop, file transfer, status, audio and microphone connections before relying on login. Test expiration, logout, health and reconnection. No separate user isolation is provided.
+The base's optional login shares one desktop. Provision the account file according to the [pinned base documentation](https://github.com/jlesage/docker-baseimage-gui/tree/v4.15.4#web-authentication) before enabling it. Do not place secrets in a public template. Confirm anonymous access is denied for desktop, file transfer, status, audio and microphone connections before relying on login. Test expiration, logout, health and reconnection. No separate user isolation is provided.
 
 ## Candidate checks
 

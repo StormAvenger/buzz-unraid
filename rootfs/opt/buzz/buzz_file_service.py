@@ -7,13 +7,14 @@ import os
 from pathlib import Path
 import queue
 import socketserver
+import subprocess
 import threading
 
-from buzz_files import ROOTS, Workspace, Invalid, failure
+from buzz_files import RUNTIME, ROOTS, Workspace, Invalid, failure
 
 
 def permitted(env):
-    if env.get("WEB_FILE_MANAGER", "0").lower() not in ("1", "on", "true", "yes"):
+    if env.get("BUZZ_FILES_ENABLED", env.get("WEB_FILE_MANAGER", "0")).lower() not in ("1", "on", "true", "yes"):
         return {}
     allowed = env.get("WEB_FILE_MANAGER_ALLOWED_PATHS", "").split(",")
     return {key: "/" + key for key in ROOTS if "/" + key in allowed}
@@ -71,7 +72,10 @@ class Handler(BaseHTTPRequestHandler):
             request = json.loads(payload)
             if not isinstance(request, dict):
                 raise Invalid("Invalid request.")
-            result = self.server.workspace.execute(request, serialized=True)
+            if request.get("action") == "mcp":
+                result = self.server.mcp.configure(request)
+            else:
+                result = self.server.workspace.execute(request, serialized=True)
         except (ValueError, TypeError, RecursionError, OSError) as exc:
             return self.respond(400, {"error": failure(exc)})
         self.respond(200, result)
@@ -132,13 +136,23 @@ def install(application, window, state):
         window.open_file_transcriber_widget(paths)
 
     workspace = Workspace(roots, busy, reviews.submit)
-    sock = Path(state) / "files.sock"
+    public = Path(state) / "files.sock"
+    public.unlink(missing_ok=True)
+    sock = Path(state) / "control.sock"
     sock.unlink(missing_ok=True)
     server = Server(str(sock), Handler)
     server.workspace = workspace
-    sock.chmod(0o666)  # nginx may run with a distinct uid inside this container
+    from buzz_mcp import Bridge
+    server.mcp = Bridge(roots, window, state)
+    sock.chmod(0o600)
+    application._buzz_transfers = subprocess.Popen(
+        [RUNTIME, "serve", str(state), json.dumps(roots)], env={},
+        stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    application.aboutToQuit.connect(application._buzz_transfers.stdin.close)
     timer = QTimer(application)
     timer.timeout.connect(lambda: reviews.deliver(workspace, open_batch))
+    if server.mcp.allowed:
+        timer.timeout.connect(server.mcp.deliver)
     timer.start(200)
     application._buzz_review_timer = timer
     threading.Thread(target=server.serve_forever, daemon=True, name="buzz-files").start()

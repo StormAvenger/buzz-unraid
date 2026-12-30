@@ -14,13 +14,10 @@ RUN cd /tmp/runtime && cargo fetch --locked --target x86_64-unknown-linux-gnu \
         dest="/tmp/crate-notices/$(basename "$crate")"; mkdir "$dest" || exit 1; \
         cp "$crate"/LICENSE* "$dest/" || exit 1; \
     done
-COPY scripts/native.rs /tmp/native.rs
-RUN rustc --edition 2021 --test /tmp/native.rs -o /tmp/native-tests && /tmp/native-tests
-RUN rustc --edition 2021 -C opt-level=3 -C strip=symbols -C panic=abort /tmp/native.rs -o /tmp/buzz-native \
-    && cp /usr/share/doc/rustc/copyright /tmp/rust-copyright
+RUN cp /usr/share/doc/rustc/copyright /tmp/rust-copyright
 
 FROM ${DEPS_IMAGE} AS runtime
-ARG IMAGE_VERSION=0.5.5-rc.1
+ARG IMAGE_VERSION=0.6.0-rc.1
 ARG SOURCE_REVISION=unknown
 ARG DEPENDENCY_KEY
 ARG DEPENDENCY_SOURCES
@@ -36,7 +33,6 @@ RUN PYTHONDONTWRITEBYTECODE=1 /opt/venv/bin/python /opt/buzz/patch-buzz.py /opt/
 COPY rootfs/ /
 COPY --from=native /tmp/runtime/target/release/buzz-runtime /opt/buzz/buzz-runtime
 COPY --from=native /tmp/crate-notices/ /usr/share/buzz-container/licenses/crates/
-COPY --from=native /tmp/buzz-native /opt/buzz/buzz-native
 COPY --from=native /tmp/rust-copyright /usr/share/buzz-container/licenses/rust-copyright
 COPY scripts/patch-web-ui.py /opt/buzz/patch-web-ui.py
 RUN /opt/venv/bin/python /opt/buzz/patch-web-ui.py

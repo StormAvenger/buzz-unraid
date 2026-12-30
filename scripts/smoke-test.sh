@@ -16,7 +16,7 @@ trap cleanup EXIT INT TERM
 docker create --name "$buzz_name" --platform linux/amd64 \
     -p 127.0.0.1::5800 --shm-size=1g \
     -v /config -v /uploads -v /output \
-    -e BUZZ_FORCE_CPU=true "$buzz_image" >/dev/null
+    -e BUZZ_FORCE_CPU=true -e BUZZ_ALLOWED_HOSTS=localhost "$buzz_image" >/dev/null
 buzz_created=1
 wait_healthy() {
     buzz_attempt=0
@@ -97,6 +97,13 @@ def files(origin, binary=False, **query):
         assert "no-store" in reply.headers["Cache-Control"]
         return reply.read() if binary else json.load(reply)
 origin = "http://127.0.0.1:5800"
+try:
+    urlopen(Request(origin + "/", headers={"Host":"other.test"}), timeout=5)
+except HTTPError as error:
+    assert error.code == 403
+else:
+    raise AssertionError("unknown host accepted")
+assert not Path("/var/tmp/nginx/fmgr.conf").exists()
 for source in ("https://other.test", "null", "", origin + ".invalid"):
     headers = {"Upgrade": "websocket", "Connection": "Upgrade"}
     if source:
@@ -113,13 +120,79 @@ except HTTPError as error:
     assert error.code == 405
 else:
     raise AssertionError("workspace accepted GET")
+# Exercise the actual nginx -> MCP socket -> Rust path, with no user files.
+def mcp(method, params, token, expected=200, **extra):
+    message = {"jsonrpc":"2.0","method":method,"params":params}
+    if expected != 202:
+        message["id"] = 1
+    headers = {"Content-Type":"application/json","Authorization":"Bearer " + token,
+               "Accept":"application/json, text/event-stream", **extra}
+    try:
+        with urlopen(Request(origin + "/mcp", data=json.dumps(message).encode(),
+                             headers=headers), timeout=10) as response:
+            assert response.status == expected
+            if expected == 200:
+                return json.load(response)
+    except HTTPError as error:
+        assert error.code == expected
+assert not files(origin, action="mcp", operation="status")["enabled"]
+mcp("tools/list", {}, "invalid", 404)
+key = files(origin, action="mcp", operation="rotate", read=True, submit=True)["token"]
+mcp("tools/list", {}, "invalid", 401)
+mcp("tools/list", {}, key, 403, Origin=origin)
+assert mcp("initialize", {"protocolVersion":"2025-06-18"}, key)["result"]["protocolVersion"] == "2025-06-18"
+mcp("notifications/initialized", {}, key, 202)
+assert len(mcp("tools/list", {}, key)["result"]["tools"]) == 8
+assert not mcp("tools/call", {"name":"buzz_queue"}, key)["result"]["isError"]
+assert not mcp("tools/call", {"name":"buzz_list_models"}, key)["result"]["isError"]
+target.write_text("synthetic transcript")
+args = {"name":"buzz_get_transcript","arguments":{"file":target.name}}
+result = mcp("tools/call", args, key)["result"]
+assert json.loads(result["content"][0]["text"])["text"] == "synthetic transcript"
+target.unlink()
+assert files(origin, action="mcp", operation="permissions", read=False, submit=True)["enabled"]
+assert mcp("tools/call", args, key)["error"]["code"] == -32602
+new_key = files(origin, action="mcp", operation="rotate", read=False, submit=False)["token"]
+mcp("tools/list", {}, key, 401)
+assert mcp("tools/call", args, new_key)["error"]["code"] == -32602
+assert not files(origin, action="mcp", operation="disable")["enabled"]
+mcp("tools/list", {}, new_key, 404)
+print("PASS: MCP handshake, authentication, discovery, transcript and revocation")
 # Exercise actual native streaming, including the old spill boundary and UTF-8.
 import io, zipfile
 fixtures = {"sample-ø.txt": b"text", "empty.txt": b"", "large.wav": b"abc123" * 800000}
 for name, data in fixtures.items():
     (Path("/uploads") / name).write_bytes(data)
+def upload_sample(data):
+    return urlopen(Request(origin + "/buzz-upload", data=data, headers={
+        "Origin":origin, "X-Buzz-Files":"1", "Content-Type":"application/octet-stream",
+        "X-Buzz-Name":"sample-new.wav".encode().hex()}), timeout=5)
+with upload_sample(b"first") as response:
+    assert response.status == 201
+try:
+    upload_sample(b"second")
+except HTTPError as error:
+    assert error.code == 409
+else:
+    raise AssertionError("upload overwrote existing file")
+assert Path("/uploads/sample-new.wav").read_bytes() == b"first"
+Path("/uploads/sample-new.wav").unlink()
 items = [r for r in files(origin, op="list", path=["uploads"])["rows"] if r["name"] in fixtures]
 assert len(items) == 3
+# Hold a response open with no consumer. Listings must use a different worker.
+slow = Path("/uploads/slow-test.wav")
+with slow.open("wb") as handle:
+    handle.truncate(300 << 20)
+slow_item = next(row for row in files(origin, op="list", path=["uploads"])["rows"]
+                 if row["name"] == slow.name)
+request = Request(origin + "/buzz-files", data=json.dumps({
+    "op":"download", "path":["uploads"], "items":[slow_item]}).encode(),
+    headers={"Origin":origin,"Content-Type":"application/json","X-Buzz-Files":"1"})
+with urlopen(request, timeout=5) as stalled:
+    assert int(stalled.headers["Content-Length"]) == slow.stat().st_size
+    assert stalled.read(1) == bytes(1)
+    assert files(origin, op="list", path=["uploads"])["rows"]
+slow.unlink()
 bundle = files(origin, binary=True, op="zip", path=["uploads"], items=items)
 with zipfile.ZipFile(io.BytesIO(bundle)) as archive:
     assert archive.testzip() is None
@@ -147,6 +220,7 @@ assert "type pulse" in Path("/etc/asound.conf").read_text()
 with urlopen("https://127.0.0.1:5801/", context=ssl._create_unverified_context()) as response:
     assert b"buzz-startup" in response.read()
 '
+docker exec -e SECURE_CONNECTION=1 -e WEB_LISTENING_PORT=5801 "$buzz_name" /opt/buzz/buzz-runtime health
 docker exec --user 99:100 "$buzz_name" python /opt/buzz/check-install.py
 docker exec --user 99:100 "$buzz_name" python -c \
     'from pathlib import Path; [ (Path(p)/"smoke.txt").write_text("persistent") for p in ("/config", "/uploads", "/output") ]'
