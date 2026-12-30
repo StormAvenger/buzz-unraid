@@ -35,3 +35,24 @@ if is-bool-val-false "${SECURE_CONNECTION:-0}" && [ "${BUZZ_DUAL_WEB:-0}" = 1 ];
     fi
     echo "Additional HTTPS listener enabled on port 5801."
 fi
+
+# Exact host names only. Never interpolate arbitrary input into nginx syntax.
+(
+    set -f
+    IFS=,
+    if [ -n "${BUZZ_ALLOWED_HOSTS:-}" ]; then
+        echo 'default 0;'
+        echo '127.0.0.1 1;'
+        for host in $BUZZ_ALLOWED_HOSTS; do
+            case "$host" in
+                127.0.0.1) continue ;;
+                ''|*[!a-zA-Z0-9._-]*|.*|-*|default|include|hostnames|volatile)
+                    echo 'Invalid BUZZ_ALLOWED_HOSTS entry' >&2
+                    exit 1 ;;
+            esac
+            printf '"%s" 1;\n' "$host"
+        done
+    else
+        echo 'default 1;'
+    fi
+) > /etc/buzz-hosts.conf

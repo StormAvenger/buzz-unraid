@@ -7,6 +7,19 @@ on:
 permissions:
   contents: read
 jobs:
+  review-arrow:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Regenerate Python lock for review
+        run: |
+          id=$(docker create ghcr.io/astral-sh/uv:0.13.12@sha256:9a080616fc96583cc7014041433121eec66b0e00d255a25b4d9ba81397716fbb /uv)
+          docker cp "$id:/uv" /tmp/uv
+          docker rm "$id"
+          PATH="/tmp:$PATH" sh scripts/lock-dependencies.sh
+          git diff -- requirements/cu126/*.lock
   linux-build-and-browser:
     outputs:
       beta: ${{ steps.candidate.outputs.beta }}
