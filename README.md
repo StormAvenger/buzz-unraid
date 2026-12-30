@@ -2,7 +2,7 @@
 
 **Early Access target v0.6.0-rc.1.** [Connect Hermes or another MCP client](docs/MCP.md) · [Files and batch transcription](docs/FILES.md). Check Releases for availability before testing. The public template still installs stable.
 
-The real [Buzz](https://github.com/chidiwilliams/buzz) desktop in your browser, with NVIDIA transcription and persistent storage; an unofficial container maintained by StormAvenger.
+Run the [Buzz](https://github.com/chidiwilliams/buzz) desktop in a browser. Transcribe recordings on your Unraid server, then download text or timed subtitles. StormAvenger maintains this unofficial container.
 
 [![Latest release](https://img.shields.io/github/v/release/StormAvenger/buzz-unraid)](https://github.com/StormAvenger/buzz-unraid/releases/latest)
 [![License](https://img.shields.io/github/license/StormAvenger/buzz-unraid)](LICENSE)
@@ -24,7 +24,7 @@ Use an **amd64 Unraid server**. The default NVIDIA setup requires the **NVIDIA D
 - **Expected to work, untested:** other NVIDIA GTX 10 through RTX 40 cards.
 - **Experimental:** [Intel Arc and AMD Radeon setup](docs/VULKAN.md) for Whisper.cpp file transcription. Hardware testing pending.
 - **Not supported yet:** RTX 50 (Blackwell) or Apple Silicon.
-- The public template defaults to NVIDIA. Generate a CPU profile to run without the NVIDIA runtime.
+- The public template defaults to NVIDIA. CPU-only installations can omit the NVIDIA runtime.
 
 Uses a CUDA 12.6 PyTorch build, the last line that supports Pascal GPUs.
 
@@ -32,15 +32,23 @@ Uses a CUDA 12.6 PyTorch build, the last line that supports Pascal GPUs.
 
 For stable, open **Apps → search Buzz-Transcription → Install**. Choose your **Input folder** and **Output folder**, click **Apply**, then choose **WebUI** from the container’s icon menu.
 
-Everything else is prefilled under **Show more settings**.
+Under **Show more settings**, verify folder permissions and choose your hardware. The default WebUI uses host port 8088. Early Access uses 8089 and separate data folders. Existing installations retain their saved settings.
+
+| Hardware | Configuration |
+|---|---|
+| NVIDIA | Keep the NVIDIA runtime and leave Force CPU set to false. |
+| CPU | Remove `--runtime=nvidia` from Extra Parameters and set Force CPU to true. |
+| Intel or AMD | Remove `--runtime=nvidia`, leave Force CPU set to false, select the Vulkan vendor, map one render device and set its numeric group. Follow the [Vulkan guide](docs/VULKAN.md) for Whisper.cpp. |
+
+Use lowercase `false` to permit GPU use. Buzz treats other strings, including `0`, as CPU mode. To cap system RAM, add a Docker limit such as `--memory=12g` in Extra Parameters. This optional example leaves GPU memory unchanged. A low limit can terminate the app during model loading. Test your largest job before relying on it.
 
 ## Using Buzz
 
 1. Click **Upload** or drop audio or video onto the desktop page.
-2. Wait for confirmation. Select **Review uploads** to open Buzz in `/uploads`, select the recordings, then confirm the engine and output settings. If folder watch picked them up already, close the transfer window instead. The **+** button still remembers your chosen folder.
+2. After the upload finishes, select recordings in **Files → Uploads** and choose **Transcribe**. Review the engine and output settings in Buzz. Skip this step if folder watch already imported them.
 3. Open **Jobs** for this session's counts and reported progress. The timer shows elapsed work. If an automatic export fails, check the Jobs warning and save again from history. Automatic files with duplicate names get a numbered suffix. Optional background tab notifications contain no filenames.
 4. Open **Files → Results** and filter by name or format to download a TXT, SRT or VTT file. Output is also available on the mapped share.
-5. **Settings → AI integrations** lets you enable MCP without editing Docker. The advanced Unraid switch can block it completely. **Settings** also offers storage checks, fullscreen, file management, help and a preview of the local diagnostic report. Deleting files is permanent. The input mount stays read-only.
+5. **Settings → AI integrations** lets you enable MCP without editing Docker. The advanced Unraid switch can block it completely. **Settings** also offers storage checks, fullscreen, file management, help and a preview of the local diagnostic report. Move to Trash is recoverable. Delete forever is permanent. The input mount stays read-only.
 6. Choose **Settings / Transcription & display / Return to main page** to close a live window after confirming. File jobs keep running.
 
 See [installation profiles, listener modes and testing](docs/WORKSPACE.md) for this release candidate.
@@ -62,7 +70,7 @@ Buzz's live recording can use the microphone of the device you're browsing from.
 
 1. Open Buzz at an `https://` address. Browsers only allow microphones on secure pages:
    - **Through an HTTPS proxy**, such as Tailscale Serve or a reverse proxy pointed at the normal web port.
-   - **On your network:** the **Secure web port**, `https://SERVER-IP:8449`. Accept the self-signed certificate warning.
+   - **On your network:** the **Secure web port**, `https://SERVER-IP:8448` with the updated stable template or port `8449` with Early Access. Verify the server before accepting its self-signed certificate.
 2. Click **Mic off** in the top bar and allow access. Click it again to turn it off.
 3. In Buzz's live recording, keep **pulse** (or **default**) as the microphone and press **Record**.
 
@@ -100,6 +108,12 @@ Back up appdata before upgrading. Keep the previous image tag and its matching b
 For more information about a problem, open **Settings → Diagnostics** and review before saving.
 
 ## Security & privacy
+
+Keep the desktop private. Anyone with access can see recordings, manage writable files and issue an MCP key when integrations are available. Use a trusted HTTPS endpoint. Preserve the browser Host including port and Origin headers in a reverse proxy.
+
+For protection against DNS rebinding, set `BUZZ_ALLOWED_HOSTS` to an exact comma-separated list of the DNS names or IPv4 addresses you use, without ports or spaces. Include the proxy hostname. Empty disables this extra check. Loopback stays available for health checks. If the desktop returns 403, review the list and proxy headers.
+
+MCP starts disabled. To block activation, set `BUZZ_MCP_ALLOWED=off`. See [MCP permissions and revocation](docs/MCP.md).
 
 This is a single-user session: browser connections share the desktop and history. Use a trusted LAN or VPN; login is disabled by default. Review the secure profile before enabling the desktop base's authentication. Telemetry is disabled, and diagnostics stay local until you choose to share them. The first model download comes from Hugging Face; later local transcription can run offline. URL imports and optional API features need their respective services.
 

@@ -2,9 +2,9 @@
 
 ## Keep the existing application
 
-The browser runs a remote desktop for Buzz, using jlesage/baseimage-gui. We do not maintain a replacement frontend, API, or job database. The base supplies the window manager, web server, file manager, audio bridge, user switching, and startup supervision. The main application runs as USER_ID/GROUP_ID. The base's service supervisor initializes as root; this is not a fully rootless image.
+The browser runs a remote desktop for Buzz, using jlesage/baseimage-gui. We do not maintain a replacement frontend, API, or job database. The base supplies the window manager, web server, audio bridge, user switching, and startup supervision. The main application runs as USER_ID/GROUP_ID. The base's service supervisor initializes as root; this is not a fully rootless image.
 
-The small Buzz browser toolbar reuses the base's existing file manager and WebSocket service. `scripts/patch-web-ui.py` adds the toolbar assets to the page and extends the pinned file-manager module with an initial folder, a directory-ready event, and a guarded upload method. It validates every patch anchor before writing, so base changes fail the image build instead of silently breaking transfers. Uploads wait for the server to confirm `/uploads`; downloads open `/output`. The existing backend still enforces allowed paths, file permissions, and duplicate-name protection. No additional listening port or file-transfer service is added.
+The toolbar posts to the existing nginx listener. A bounded Rust service handles browsing, uploads and downloads on a private Unix socket. The legacy file manager is disabled before base initialization. New uploads use exclusive temporary files and no-replace publication. Preserve the guarded nginx and noVNC anchors when changing the base.
 
 The **More / Return to main page** button uses the active noVNC desktop connection to send Ctrl+Alt+Home. A container-specific application shortcut closes visible live-recording windows through Buzz's normal cleanup path, then raises the existing main window. It does not restart Buzz or change the file-transcription queue/database. The toolbar imports the same versioned UI module as index.html so it shares the active connection. The build exercises actual keyboard navigation out of a live window with no microphone, repeated use, and preservation of the main window/database objects. Browser microphone behavior is described below.
 
@@ -22,7 +22,7 @@ The Docker healthcheck also requires the real window heartbeat. Build checks exe
 
 ## Version pins
 
-- GUI base: `jlesage/baseimage-gui:ubuntu-24.04-v4.15.1`.
+- GUI base: `jlesage/baseimage-gui:ubuntu-24.04-v4.15.4`.
 - Build tool: `ghcr.io/astral-sh/uv:0.13.12`.
 - Buzz: published Linux wheel `1.4.5`, including bundled Whisper.cpp and Demucs code.
 - Python: Ubuntu 24.04's Python 3.12, matching that Buzz wheel.
@@ -88,7 +88,7 @@ The normal GitHub workflow builds and tests only. The dependency publisher runs 
 
 ## December base and inference refresh
 
-The GUI base 4.15.1 adds upstream desktop fixes and inherits 4.15.0's audio/display changes. Browser microphone use remains unverified for this container; it is not a release claim. Guarded web patches were checked against the actual 4.15.1 source tree before CI.
+The GUI base 4.15.4 adds upstream desktop fixes and inherits 4.15.0's audio/display changes. Browser microphone use remains unverified for this container; it is not a release claim. Guarded web patches were checked against the actual 4.15.4 source tree before CI.
 
 CTranslate2 4.9.1's official Linux build recipe uses CUDA 12.8 but explicitly compiles `60-real` and `61-real`, retaining Pascal targets. Its runtime compatibility with this cu126 environment must pass the container checks and a separate GTX 1080 transcription test. The PyTorch/torchaudio pair remains 2.10.0+cu126 with matching TorchCodec 0.10.0; a newer version alone does not justify dropping Pascal compatibility.
 
@@ -108,18 +108,16 @@ The native window owns session counters in memory. The Qt heartbeat passes only 
 
 The Rust crate in scripts/runtime handles listener policy, process readiness,
 Vulkan selection, the background monitor, history, workspace operations and
-publication of staged exports. The ZIP encoder lives in scripts/native.rs.
+publication of staged exports. The ZIP encoder lives in scripts/runtime/src/archive.rs.
 Regenerate Cargo.lock only for reviewed crate changes. Build with the lockfile
 and retain the crate notices in the final image.
 
-The HTTP adapter checks origin, method and request size before starting a worker.
+The HTTP adapter checks origin, method and request size before routing work.
 It supplies allowed mounts separately from browser input. Rust pins directories,
 checks each selection and asks Qt about active jobs before each destructive
 operation. Its private socket uses one-byte markers for busy queries, results,
-serialized listings and descriptor transfers. A successful download returns
-open descriptors via SCM_RIGHTS. No user-selected path is passed in argv.
+serialized listings and descriptor transfers. The Rust service streams held files directly. No user-selected path is passed in argv.
 The Qt thread checks media selection again before opening the review dialog.
 
-The Python callbacks integrate with Buzz, Qt, PyTorch and CTranslate2. The TLS
-adapter probes loopback only. Browser controls use noVNC's JavaScript and DOM
+The Python callbacks integrate with Buzz, Qt, PyTorch and CTranslate2. The Rust health check uses the installed OpenSSL client on loopback only. Browser controls use noVNC's JavaScript and DOM
 interfaces. Host build and release utilities remain independent of the runtime.
