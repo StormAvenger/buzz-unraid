@@ -7,8 +7,8 @@ publish = false
 license = "MIT"
 
 [dependencies]
-serde_json = "=1.0.145"
-rustix = { version = "=1.1.4", features = ["fs", "net"] }
+serde_json = "=1.0.157"
+rustix = { version = "=1.1.6", features = ["fs", "net"] }
 sha2 = "=0.10.9"
 
 [profile.release]
