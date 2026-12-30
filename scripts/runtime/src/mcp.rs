@@ -9,7 +9,7 @@ const PAGE: usize = 16384;
 const SCAN: usize = 512;
 const BAD: Failure = Message("Invalid arguments or unavailable tool.");
 const MODELS: &[&str] = &["tiny", "base", "small", "medium", "large-v2", "large-v3"];
-const VERSIONS: &[&str] = &["2025-11-25", "2025-06-18", "2025-03-26"];
+pub(super) const VERSIONS: &[&str] = &["2025-11-25", "2025-06-18", "2025-03-26"];
 
 fn tools(read: bool, submit: bool) -> Vec<Value> {
     let mut list = Vec::new();
@@ -131,7 +131,7 @@ fn response(id: &Value, result: Value) -> Value {
 fn error(id: &Value, code: i32, message: &str) -> Value {
     json!({"jsonrpc":"2.0","id":id,"error":{"code":code,"message":message}})
 }
-fn dispatch(ctx: &Value, req: &Value) -> Value {
+pub(super) fn dispatch(ctx: &Value, req: &Value) -> Value {
     let id = &req["id"];
     if req["jsonrpc"] != "2.0" || !req["method"].is_string() ||
         (req.get("id").is_some() && !id.is_string() && !id.is_i64() && !id.is_u64()) {

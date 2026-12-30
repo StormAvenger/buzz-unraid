@@ -1,8 +1,7 @@
 # SPDX-License-Identifier: MIT
-"""Streamable HTTP adapter and Qt boundary for buzz-runtime mcp."""
+"""Private policy and Qt callbacks for the Rust MCP listener."""
 from concurrent.futures import Future, TimeoutError
 from hashlib import sha256
-from http.server import BaseHTTPRequestHandler
 import json
 import os
 from pathlib import Path
@@ -10,69 +9,38 @@ import queue
 import secrets
 import socketserver
 import stat
-import subprocess
 import tempfile
 import threading
 
-from buzz_files import Invalid, RUNTIME
+from buzz_files import Invalid
 
 
-class Endpoint(BaseHTTPRequestHandler):
-    timeout = 5
+class Endpoint(socketserver.StreamRequestHandler):
+    timeout = 10
 
-    def log_message(self, *args):
-        pass
-
-    def reply(self, status, value=None):
-        data = b"" if value is None else json.dumps(value).encode()
-        self.send_response(status)
-        if status == 401:
-            self.send_header("WWW-Authenticate", "Bearer")
-        self.send_header("Cache-Control", "no-store")
-        self.send_header("Content-Type", "application/json")
-        self.send_header("Content-Length", str(len(data)))
-        self.end_headers()
-        self.wfile.write(data)
-
-    def do_GET(self):
-        # Only nginx's internal auth subrequest uses this path. POST checks
-        # again in case credentials were rotated between the two requests.
+    def handle(self):
         bridge = self.server.bridge
         policy = bridge.policy
-        auth = self.headers.get_all("Authorization", [])
-        if self.server is bridge.server and self.path == "/verify" and policy and len(auth) == 1 and bridge.authorized(policy, auth[0]):
-            return self.reply(204)
-        self.reply(401)
-
-    def do_POST(self):
-        bridge = self.server.bridge
-        policy = bridge.policy
-        if self.server is not bridge.server or self.path != "/mcp" or not policy:
-            return self.reply(404)
-        if "Origin" in self.headers or "Transfer-Encoding" in self.headers:
-            return self.reply(403)
-        auth = self.headers.get_all("Authorization", [])
-        if len(auth) != 1 or not bridge.authorized(policy, auth[0]):
-            return self.reply(401)
-        if self.headers.get_content_type() != "application/json":
-            return self.reply(415)
-        if self.headers.get("MCP-Protocol-Version", "2025-03-26") not in (
-                "2025-11-25", "2025-06-18", "2025-03-26"):
-            return self.reply(400)
-        length = self.headers.get("Content-Length", "")
-        if not length.isdecimal() or len(length) > 5 or not 1 <= int(length) <= 16384:
-            return self.reply(413)
-        body = self.rfile.read(int(length))
-        if len(body) != int(length):
-            return self.reply(400)
+        header = self.rfile.readline(256)
+        if (self.server is not bridge.server or not policy or not header.endswith(b"\n")
+                or not bridge.authorized(policy, header[:-1].decode("ascii"))):
+            return
+        context = dict(read=policy["read"], submit=policy["submit"],
+                       version=os.getenv("DOCKER_IMAGE_VERSION", "dev"))
+        self.wfile.write(json.dumps(context).encode() + b"\n")
+        # Only a validated command from the private runtime can reach Qt.
+        raw = self.rfile.readline(65537)
+        if not raw.endswith(b"\n") or len(raw) > 65536 or bridge.policy is not policy:
+            return
+        command = json.loads(raw)
         try:
-            result = bridge.rpc(policy, body)
-        except Exception:
-            # No request bodies, tokens, paths or upstream exception text in logs.
-            return self.reply(503)
-        if bridge.policy is not policy:
-            return self.reply(403)
-        self.reply(202 if result is None else 200, result)
+            result = bridge.invoke(policy, command) if command else None
+            text, failed = json.dumps(result), False
+        except Invalid as exc:
+            text, failed = str(exc), True
+        if bridge.policy is policy:
+            value = {"isError": failed, "content": [{"type": "text", "text": text}]}
+            self.wfile.write(json.dumps(value).encode() + b"\n")
 
 
 class Server(socketserver.UnixStreamServer):
@@ -119,7 +87,7 @@ class Bridge:
         try:
             server.bridge = self
             server.timeout = 0.5
-            self.sock.chmod(0o666)  # nginx runs under a separate container UID
+            self.sock.chmod(0o600)  # only the Rust worker shares this UID
             self.marker.touch()
             self.server = server
             threading.Thread(target=self.serve, args=(server,), daemon=True, name="buzz-mcp").start()
@@ -189,22 +157,6 @@ class Bridge:
         current = self.policy or {}
         return dict(result, ready=self.ready, enabled=bool(current),
                     read=current.get("read", True), submit=current.get("submit", True))
-
-    def rpc(self, policy, body):
-        context = dict(roots=self.roots, read=policy["read"], submit=policy["submit"],
-                       version=os.getenv("DOCKER_IMAGE_VERSION", "dev"))
-        data = json.dumps(context).encode() + b"\n" + body
-        result = json.loads(subprocess.check_output(
-            [RUNTIME, "mcp"], input=data, timeout=5, env={}, stderr=subprocess.DEVNULL))
-        if not result or "qt" not in result:
-            return result
-        try:
-            value = self.invoke(policy, result["qt"])
-            text, failed = json.dumps(value), False
-        except Invalid as exc:
-            text, failed = str(exc), True
-        return {"jsonrpc": "2.0", "id": result["id"], "result": {
-            "isError": failed, "content": [{"type": "text", "text": text}]}}
 
     def invoke(self, policy, command):
         if not policy["submit"] or self.policy is not policy:

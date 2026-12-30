@@ -24,7 +24,7 @@ if is-bool-val-false "${SECURE_CONNECTION:-0}" && [ "${BUZZ_MICROPHONE_MANAGED:-
         proxy_set_header Content-Length "";
         proxy_set_header Cookie "";
         proxy_set_header Authorization $http_authorization;
-        proxy_pass http://unix:/dev/shm/buzz-status/mcp.sock:/verify;
+        proxy_pass http://unix:/dev/shm/buzz-status/files.sock:/verify;
     }
     location = /mcp {
         if (!-f /dev/shm/buzz-status/mcp.enabled) { return 404; }
@@ -37,7 +37,7 @@ if is-bool-val-false "${SECURE_CONNECTION:-0}" && [ "${BUZZ_MICROPHONE_MANAGED:-
         proxy_set_header Cookie "";
         proxy_set_header Authorization $http_authorization;
         proxy_read_timeout 20s;
-        proxy_pass http://unix:/dev/shm/buzz-status/mcp.sock:/mcp;
+        proxy_pass http://unix:/dev/shm/buzz-status/files.sock:/mcp;
     }
     # Inherit the server's auth_request. No external port or arbitrary URI forwarding.
     location = /buzz-upload {

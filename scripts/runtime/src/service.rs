@@ -67,6 +67,59 @@ fn transfer(out: &mut UnixStream, items: &Value, mut files: Vec<File>, zip: bool
     }
 }
 
+fn agent(out: &mut UnixStream, roots: &Value, control: &Path, verify: bool,
+         fields: &HashMap<String, &str>, input: &mut impl Read) -> io::Result<()> {
+    let h = |k: &str| fields.get(k).copied().unwrap_or("");
+    if fields.contains_key("origin") || fields.contains_key("transfer-encoding") {
+        return reply(out, 403, Value::Null);
+    }
+    if !control.with_file_name("mcp.enabled").exists() { return reply(out, 404, Value::Null); }
+    let unauthorized = |out: &mut UnixStream| out.write_all(
+        b"HTTP/1.1 401 Unauthorized\r\nWWW-Authenticate: Bearer\r\nCache-Control: no-store\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
+    let auth = h("authorization");
+    if auth.len() != 71 || !auth.is_ascii() || auth.bytes().any(|b| b < 32) {
+        return unauthorized(out);
+    }
+    let Ok(mut conn) = UnixStream::connect(control.with_file_name("mcp.sock")) else {
+        return reply(out, 404, Value::Null);
+    };
+    conn.set_read_timeout(Some(Duration::from_secs(9)))?;
+    conn.set_write_timeout(Some(Duration::from_secs(3)))?;
+    writeln!(conn, "{auth}")?;
+    let mut policy = BufReader::new(conn);
+    let mut line = String::new();
+    policy.by_ref().take(2048).read_line(&mut line)?;
+    if !line.ends_with('\n') { return unauthorized(out); }
+    if verify { return headers(out, 204, 0, "application/json"); }
+    let mut ctx: Value = serde_json::from_str(&line)?;
+    ctx["roots"] = roots.clone();
+    if h("content-type").split(';').next() != Some("application/json") {
+        return reply(out, 415, Value::Null);
+    }
+    if let Some(v) = fields.get("mcp-protocol-version") {
+        if !mcp::VERSIONS.contains(v) { return reply(out, 400, Value::Null); }
+    }
+    let size = h("content-length").parse::<usize>().unwrap_or(0);
+    if !(1..=16384).contains(&size) { return reply(out, 413, Value::Null); }
+    let mut body = vec![0; size];
+    input.read_exact(&mut body)?;
+    let mut result = match serde_json::from_slice(&body) {
+        Ok(request) => mcp::dispatch(&ctx, &request),
+        Err(_) => json!({"jsonrpc":"2.0","id":null,"error":{"code":-32700,"message":"Parse error"}}),
+    };
+    // Policy identity is rechecked in Qt before dispatch and before release.
+    writeln!(policy.get_mut(), "{}", result["qt"])?;
+    line.clear();
+    policy.take(65536).read_line(&mut line)?;
+    if !line.ends_with('\n') { return reply(out, 403, Value::Null); }
+    if result.get("qt").is_some() {
+        let answer: Value = serde_json::from_str(&line)?;
+        result = json!({"jsonrpc":"2.0","id":result["id"],"result":answer});
+    }
+    if result.is_null() { return headers(out, 202, 0, "application/json"); }
+    reply(out, 200, result)
+}
+
 fn serve(mut out: UnixStream, roots: &Value, control: &Path) -> io::Result<()> {
     let timeout = Some(Duration::from_secs(30));
     out.set_read_timeout(timeout)?;
@@ -79,8 +132,10 @@ fn serve(mut out: UnixStream, roots: &Value, control: &Path) -> io::Result<()> {
     }
     let mut lines = head.lines();
     let path = match lines.next().unwrap_or("").split_whitespace().collect::<Vec<_>>().as_slice() {
-        ["POST", "/buzz-files", _] => false,
-        ["POST", "/buzz-upload", _] => true,
+        ["POST", "/buzz-files", _] => 0,
+        ["POST", "/buzz-upload", _] => 1,
+        ["GET", "/verify", _] => 2,
+        ["POST", "/mcp", _] => 3,
         _ => return Err(bad()),
     };
     let mut fields = HashMap::new();
@@ -89,6 +144,7 @@ fn serve(mut out: UnixStream, roots: &Value, control: &Path) -> io::Result<()> {
         if fields.insert(key.to_ascii_lowercase(), val.trim()).is_some() { return Err(bad()); }
     }
     let h = |k: &str| fields.get(k).copied().unwrap_or("");
+    if path >= 2 { return agent(&mut out, roots, control, path == 2, &fields, &mut input); }
     let host = h("host");
     if host.is_empty() || ![format!("http://{host}"),format!("https://{host}")].iter().any(|s| s == h("origin"))
         || !matches!(h("sec-fetch-site"), "" | "same-origin") || h("x-buzz-files") != "1"
@@ -97,7 +153,7 @@ fn serve(mut out: UnixStream, roots: &Value, control: &Path) -> io::Result<()> {
         return reply(&mut out, 403, json!({"error":"Check browser origin."}));
     }
     let size: u64 = h("content-length").parse().map_err(|_| bad())?;
-    if path {
+    if path == 1 {
         if size > 64 << 30 || h("content-type") != "application/octet-stream" { return Err(bad()); }
         let raw = h("x-buzz-name");
         if !raw.is_ascii() || raw.len() > 510 || raw.len() % 2 != 0 { return Err(bad()); }
