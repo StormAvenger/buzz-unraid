@@ -125,15 +125,27 @@ pub fn health() -> io::Result<()> {
         .parse::<u16>()
         .map_err(|_| invalid())?;
     if settings()?.tls {
-        // The base generates a self-signed certificate. Keep TLS inside the
-        // installed standard library, pinned to loopback without redirects.
-        if !Command::new("/usr/bin/python3")
-            .args(["-I", "-S", "/opt/buzz/loopback_tls.py", &port.to_string()])
-            .status()?
-            .success()
-        {
-            return Err(invalid());
-        }
+        // Only the fixed loopback endpoint uses the self-signed base cert.
+        // No shell, proxy, redirect or external certificate lookup.
+        use std::process::Stdio;
+        let mut tls = Command::new("/usr/bin/timeout")
+            .args(["5", "/usr/bin/openssl", "s_client", "-quiet", "-connect",
+                   &format!("127.0.0.1:{port}")])
+            .env_clear()
+            .stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null())
+            .spawn()?;
+        let result = (|| {
+            let mut input = tls.stdin.take().ok_or_else(invalid)?;
+            write!(input, "GET / HTTP/1.0\r\nHost: 127.0.0.1:{port}\r\nConnection: close\r\n\r\n")?;
+            drop(input);
+            let mut output = tls.stdout.take().ok_or_else(invalid)?;
+            ok(&mut output)?;
+            io::copy(&mut output.take(4 << 20), &mut io::sink())?;
+            Ok::<(), io::Error>(())
+        })();
+        let status = tls.wait()?;
+        result?;
+        if !status.success() { return Err(invalid()); }
     } else {
         let timeout = Duration::from_secs(4);
         let mut web = TcpStream::connect_timeout(&([127, 0, 0, 1], port).into(), timeout)?;

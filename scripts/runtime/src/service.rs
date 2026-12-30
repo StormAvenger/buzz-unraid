@@ -43,7 +43,7 @@ fn upload(roots: &Value, name: &str, size: u64, input: impl Read) -> Result<()> 
     result
 }
 
-fn transfer(out: &mut UnixStream, items: &Value, files: Vec<File>, zip: bool) -> io::Result<()> {
+fn transfer(out: &mut UnixStream, items: &Value, mut files: Vec<File>, zip: bool) -> io::Result<()> {
     let mut manifest = Vec::new();
     let mut total = if zip { 22 } else { 0 };
     for (i, file) in files.iter().enumerate() {
