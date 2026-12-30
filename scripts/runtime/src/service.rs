@@ -6,10 +6,25 @@ use std::{
     fs::Permissions,
     io::BufReader,
     os::unix::{fs::PermissionsExt, net::{UnixListener, UnixStream}},
-    sync::Arc,
+    sync::{Arc, atomic::{AtomicUsize, Ordering}},
     thread,
     time::Duration,
 };
+
+// Reserve at least two workers for interactive requests during bulk transfers.
+static STREAMS: AtomicUsize = AtomicUsize::new(0);
+struct StreamSlot;
+impl StreamSlot {
+    fn acquire() -> Option<Self> {
+        STREAMS.fetch_update(Ordering::Relaxed, Ordering::Relaxed,
+            |n| (n < 4).then_some(n + 1)).ok().map(|_| Self)
+    }
+}
+impl Drop for StreamSlot {
+    fn drop(&mut self) {
+        STREAMS.fetch_sub(1, Ordering::Relaxed);
+    }
+}
 
 fn bad() -> io::Error { io::ErrorKind::InvalidData.into() }
 
@@ -79,8 +94,8 @@ fn serve(mut out: UnixStream, roots: &Value, control: &Path) -> io::Result<()> {
     }
     let mut lines = head.lines();
     let path = match lines.next().unwrap_or("").split_whitespace().collect::<Vec<_>>().as_slice() {
-        ["POST", "/buzz-files", _] => false,
-        ["POST", "/buzz-upload", _] => true,
+        ["POST", "/buzz-files", _] => 0,
+        ["POST", "/buzz-upload", _] => 1,
         _ => return Err(bad()),
     };
     let mut fields = HashMap::new();
@@ -97,13 +112,16 @@ fn serve(mut out: UnixStream, roots: &Value, control: &Path) -> io::Result<()> {
         return reply(&mut out, 403, json!({"error":"Check browser origin."}));
     }
     let size: u64 = h("content-length").parse().map_err(|_| bad())?;
-    if path {
+    if path == 1 {
         if size > 64 << 30 || h("content-type") != "application/octet-stream" { return Err(bad()); }
         let raw = h("x-buzz-name");
         if !raw.is_ascii() || raw.len() > 510 || raw.len() % 2 != 0 { return Err(bad()); }
         let bytes = (0..raw.len()).step_by(2).map(|i| u8::from_str_radix(&raw[i..i+2],16))
             .collect::<std::result::Result<Vec<_>,_>>().map_err(|_| bad())?;
         let name = std::str::from_utf8(&bytes).map_err(|_| bad())?;
+        let Some(_slot) = StreamSlot::acquire() else {
+            return reply(&mut out, 429, json!({"error":"Transfers busy. Retry shortly."}));
+        };
         return match upload(roots, name, size, input) {
             Ok(()) => reply(&mut out, 201, json!({"done":1})),
             Err(_) => reply(&mut out, 409, json!({"error":"Upload failed. Check name, space and permissions. Existing files are never overwritten."})),
@@ -128,7 +146,12 @@ fn serve(mut out: UnixStream, roots: &Value, control: &Path) -> io::Result<()> {
     let mut files = Vec::new();
     match workspace::execute(roots, &r, &mut files, || Ok(true)) {
         Ok(value) if files.is_empty() => reply(&mut out, 200, value),
-        Ok(value) => transfer(&mut out, &value["items"], files, op == "zip"),
+        Ok(value) => {
+            let Some(_slot) = StreamSlot::acquire() else {
+                return reply(&mut out, 429, json!({"error":"Transfers busy. Retry shortly."}));
+            };
+            transfer(&mut out, &value["items"], files, op == "zip")
+        }
         Err(Message(msg)) => reply(&mut out, 400, json!({"error":msg})),
         Err(_) => reply(&mut out, 400, json!({"error":"Check storage access and refresh."})),
     }
@@ -158,6 +181,14 @@ pub fn run() -> io::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn transfer_capacity_returns_after_disconnect() {
+        let slots: Vec<_> = (0..4).map(|_| StreamSlot::acquire().unwrap()).collect();
+        assert!(StreamSlot::acquire().is_none());
+        drop(slots);
+        assert!(StreamSlot::acquire().is_some());
+    }
+
     #[test]
     fn upload_is_atomic() {
         let temp = crate::tests::Temp::new("upload");

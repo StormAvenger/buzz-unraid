@@ -53,8 +53,18 @@ fn component(s: &str) -> Result<&str> {
     }
     Ok(s)
 }
+// Existing POSIX entries may have names that would be unsafe in ZIPs or
+// on Windows. Keep creation and archive validation stricter than lookup.
+fn existing(s: &str) -> Result<&str> {
+    if s.is_empty() || s.starts_with('.') || s.len() > 255
+        || s.bytes().any(|b| b < 32 || b == 127 || b == b'/')
+    {
+        return Err(Message(NAME));
+    }
+    Ok(s)
+}
 fn key(v: &Value) -> Result<&str> {
-    component(v["key"].as_str().ok_or(Message(NAME))?)
+    existing(v["key"].as_str().ok_or(Message(NAME))?)
 }
 fn stamp(name: &str, m: &Metadata) -> String {
     let fields = format!(
@@ -71,7 +81,7 @@ fn stamp(name: &str, m: &Metadata) -> String {
     format!("{:x}", Sha256::digest(fields.as_bytes()))
 }
 fn describe(path: &Path, key: &str) -> Result<Value> {
-    let name = component(
+    let name = existing(
         path.file_name()
             .and_then(|s| s.to_str())
             .ok_or(Message(NAME))?,

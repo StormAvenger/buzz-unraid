@@ -68,7 +68,12 @@ impl Drop for Probe {
 }
 impl Probe {
     pub fn new() -> Self {
-        Self::configured(|k| env::var(k).unwrap_or_default())
+        Self::configured(|k| {
+            if k == "BUZZ_FORCE_CPU" {
+                return (env::var(k).unwrap_or_else(|_| "false".into()) != "false").to_string();
+            }
+            env::var(k).unwrap_or_default()
+        })
     }
     pub(super) fn configured(get: impl Fn(&str) -> String) -> Self {
         let backend = match get("BUZZ_VULKAN").as_str() {
