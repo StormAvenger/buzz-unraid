@@ -41,7 +41,7 @@ def install_readiness(application, window):
             write_json(STATE / 'heartbeat.json', {
                 'pid': os.getpid(),
                 'jobs': window.container_jobs.snapshot(),
-                'cpu_mode': os.getenv('BUZZ_FORCE_CPU', 'false').lower() == 'true',
+                'cpu_mode': os.getenv('BUZZ_FORCE_CPU', 'false') != 'false',
             })
 
     timer.timeout.connect(beat)
