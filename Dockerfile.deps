@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 # SPDX-License-Identifier: MIT
-ARG GUI_IMAGE=jlesage/baseimage-gui:ubuntu-24.04-v4.15.1@sha256:7d8766b2ecbd03073aff5446186c5304fa86dfe42365af87fbe1224e97945241
+ARG GUI_IMAGE=jlesage/baseimage-gui:ubuntu-24.04-v4.15.4@sha256:c20071b2ea635a80fbf0ceba3cfae40c1478a5426c8c6c329230dc7e3248847e
 FROM ghcr.io/astral-sh/uv:0.13.12@sha256:9a080616fc96583cc7014041433121eec66b0e00d255a25b4d9ba81397716fbb AS uv
 FROM ${GUI_IMAGE} AS common
 # The base creates account files at startup; avoid build-time name/group lookup.
