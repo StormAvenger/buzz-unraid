@@ -97,6 +97,16 @@ def files(origin, binary=False, **query):
         assert "no-store" in reply.headers["Cache-Control"]
         return reply.read() if binary else json.load(reply)
 origin = "http://127.0.0.1:5800"
+for source in ("https://other.test", "null", "", origin + ".invalid"):
+    headers = {"Upgrade": "websocket", "Connection": "Upgrade"}
+    if source:
+        headers["Origin"] = source
+    try:
+        urlopen(Request(origin + "/", headers=headers), timeout=5)
+    except HTTPError as error:
+        assert error.code == 403
+    else:
+        raise AssertionError("foreign upgrade accepted")
 try:
     urlopen(origin + "/buzz-files", timeout=5)
 except HTTPError as error:

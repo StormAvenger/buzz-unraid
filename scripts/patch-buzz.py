@@ -6,6 +6,16 @@ from pathlib import Path
 
 PATCHES = (
     (
+        "buzz/transcriber/recording_transcriber.py",
+        "        model = self._load_model()",
+        """        try:
+            model = self._load_model()
+        except Exception:
+            self.is_running = False
+            self.error.emit(_("Could not load the recording model. Try a smaller model, free GPU memory or use CPU mode."))
+            return""",
+    ),
+    (
         "buzz/transcriber/whisper_file_transcriber.py",
         'compute_type = "int8" if device == "cpu" else "int8_float16"',
         # Explicit FP16 fails on Pascal; let CT2 choose from the supported types.
