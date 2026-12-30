@@ -42,7 +42,7 @@ class CompatibilityTests(unittest.TestCase):
             self.assertEqual(before, {p: p.read_bytes() for p in root.rglob("*.py")})
 
     def test_compute_selection_for_cpu_pascal_and_modern_gpu(self):
-        source = compat.PATCHES[0][2]
+        source = next(new for _, old, new in compat.PATCHES if old.startswith("compute_type ="))
         for device, supported, expected in [
             ("cpu", set(), "int8"),
             ("auto", {"float32", "int8_float32"}, "int8_float32"),
